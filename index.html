@@ -447,6 +447,77 @@
       display: none;
     }
   </style>
+  <script>
+    (function setupTopgetAppIcon() {
+      try {
+        const size = 512;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+
+        // 白色底色（避免 iOS 加入主畫面時透明處變黑）
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size, size);
+
+        // 純綠色 U 型主體與中央向上箭頭（無下方文字，置中放大）
+        const green = "#0d6b38";
+        ctx.fillStyle = green;
+        ctx.strokeStyle = green;
+        ctx.lineWidth = 12;
+        ctx.lineJoin = "round";
+
+        // 左柱（延伸至上方）
+        ctx.fillRect(72, 42, 134, 286);
+        // 右柱（略低於左柱）
+        ctx.fillRect(306, 98, 134, 230);
+        // 底部圓弧連接段
+        ctx.beginPath();
+        ctx.moveTo(72, 328);
+        ctx.lineTo(206, 328);
+        ctx.lineTo(206, 358);
+        ctx.quadraticCurveTo(206, 378, 228, 378);
+        ctx.lineTo(284, 378);
+        ctx.quadraticCurveTo(306, 378, 306, 358);
+        ctx.lineTo(306, 328);
+        ctx.lineTo(440, 328);
+        ctx.lineTo(440, 372);
+        ctx.quadraticCurveTo(440, 462, 350, 462);
+        ctx.lineTo(162, 462);
+        ctx.quadraticCurveTo(72, 462, 72, 372);
+        ctx.closePath();
+        ctx.fill();
+
+        // 中央白色向上箭頭與綠色描邊
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(256, 84);
+        ctx.lineTo(364, 206);
+        ctx.lineTo(308, 206);
+        ctx.lineTo(308, 344);
+        ctx.lineTo(204, 344);
+        ctx.lineTo(204, 206);
+        ctx.lineTo(148, 206);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        const dataUrl = canvas.toDataURL("image/png");
+
+        const appleLink = document.createElement("link");
+        appleLink.rel = "apple-touch-icon";
+        appleLink.sizes = "512x512";
+        appleLink.href = dataUrl;
+        document.head.appendChild(appleLink);
+
+        const iconLink = document.createElement("link");
+        iconLink.rel = "icon";
+        iconLink.type = "image/png";
+        iconLink.href = dataUrl;
+        document.head.appendChild(iconLink);
+      } catch (_) {}
+    })();
+  </script>
 </head>
 <body>
   <div class="box">
