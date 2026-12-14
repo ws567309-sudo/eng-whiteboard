@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工程查驗小白板</title>
+  <style>
+    body {
+      font-family: "Microsoft JhengHei", sans-serif;
+      margin: 16px;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .box {
+      max-width: 640px;
+      margin: 0 auto 16px auto;
+      background: #fff;
+      padding: 16px;
+      border-radius: 10px;
+    }
+
+    /* 相機與左下角小白板疊加區 */
+    .camera-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      background: #0f172a;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid #cbd5e1;
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+
+    #liveVideo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    #capturedPhoto {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #cbd5e1;
+      font-size: 14px;
+      padding: 16px;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    /* 小白板固定在左下角，整體縮放 0.4 */
+    .board-bl {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      max-width: calc((100% - 20px) / 0.4);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    /* 外框寬度由內容（查驗時間）決定，不撐滿也不超過畫面 */
+    .board {
+      display: inline-grid;
+      grid-template-columns: 76px minmax(0, 1fr);
+      max-width: 100%;
+      border: 2.5px solid #1e3a8a;
+      font-size: 13px;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.65);
+      transform: scale(0.4);
+      transform-origin: left bottom;
+    }
+
+    .board.solid-bg {
+      background: #ffffff;
+    }
+
+    .b-th, .b-td {
+      border-bottom: 2px solid #1e3a8a;
+      padding: 5px 7px;
+      display: flex;
+      align-items: center;
+    }
+
+    .b-last {
+      border-bottom: none;
+    }
+
+    .b-th {
+      justify-content: center;
+      text-align: center;
+      white-space: nowrap;
+      padding: 5px 6px;
+      background: transparent;
+      font-weight: 700;
+      border-right: 2px solid #1e3a8a;
+    }
+
+    .b-td {
+      font-weight: 600;
+      min-width: 0;
+      word-break: break-word;
+    }
+
+    .b-item {
+      min-height: 46px;
+      align-items: center;
+      white-space: pre-line;
+    }
+
+    .b-time {
+      white-space: nowrap;
+    }
+
+    .person-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      border-bottom: 2px solid #1e3a8a;
+      min-width: 0;
+    }
+
+    .person-val {
+      padding: 5px 7px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .person-mid-th {
+      padding: 5px 6px;
+      background: transparent;
+      font-weight: 700;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-left: 2px solid #1e3a8a;
+      border-right: 2px solid #1e3a8a;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    button, .file-btn {
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      border: 1px solid #94a3b8;
+      background: #e2e8f0;
+      color: #0f172a;
+      border-radius: 6px;
+      display: inline-block;
+    }
+
+    .btn-primary {
+      background: #1e3a8a;
+      border-color: #1e3a8a;
+      color: #fff;
+    }
+
+    .btn-shutter {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #fff;
+    }
+
+    .btn-save {
+      background: #15803d;
+      border-color: #15803d;
+      color: #fff;
+    }
+
+    .btn-edit {
+      background: #0369a1;
+      border-color: #0369a1;
+      color: #fff;
+    }
+
+    .btn-danger-soft {
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: #991b1b;
+    }
+
+    .status-note {
+      font-size: 12px;
+      color: #475569;
+      margin-bottom: 12px;
+      word-break: break-word;
+    }
+
+    /* 多張照片挑選區 */
+    .gallery-title {
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .thumb-card {
+      position: relative;
+      border: 2px solid #cbd5e1;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #0f172a;
+      aspect-ratio: 3 / 4;
+      cursor: pointer;
+    }
+
+    .thumb-card.active {
+      border-color: #0369a1;
+      box-shadow: 0 0 0 2px rgba(3, 105, 161, 0.35);
+    }
+
+    .thumb-card.selected {
+      border-color: #15803d;
+    }
+
+    .thumb-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .thumb-del {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(185, 28, 28, 0.85);
+      color: #fff;
+      font-size: 13px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #fff;
+    }
+
+    .thumb-check {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.65);
+      color: #fff;
+      font-size: 13px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #fff;
+    }
+
+    .thumb-card.selected .thumb-check {
+      background: #15803d;
+    }
+
+    .thumb-edit-tag {
+      position: absolute;
+      left: 6px;
+      bottom: 24px;
+      background: rgba(3, 105, 161, 0.9);
+      color: #fff;
+      font-size: 10px;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .thumb-time {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+      font-size: 10px;
+      padding: 3px 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 左右並排小分頁列 */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      padding: 9px 10px;
+      font-size: 14px;
+      font-weight: bold;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tab-btn.active[data-tab="photoTab"] {
+      background: #1e3a8a;
+      border-color: #1e3a8a;
+      color: #fff;
+    }
+
+    .tab-btn.active[data-tab="editTab"] {
+      background: #0369a1;
+      border-color: #0369a1;
+      color: #fff;
+    }
+
+    /* 專案白板樣本列 */
+    .preset-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .preset-label {
+      font-size: 12px;
+      font-weight: bold;
+      color: #1e3a8a;
+      margin-bottom: 6px;
+      display: block;
+    }
+    .preset-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .preset-controls select {
+      flex: 1 1 180px;
+      width: auto;
+      padding: 7px 8px;
+      font-size: 14px;
+    }
+    .preset-controls button {
+      padding: 7px 11px;
+      font-size: 13px;
+    }
+
+    .section-sub {
+      font-size: 12px;
+      color: #475569;
+      margin-bottom: 10px;
+    }
+
+    .edit-box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .edit-badge {
+      font-size: 12px;
+      font-weight: bold;
+      color: #0369a1;
+      background: #e0f2fe;
+      border: 1px solid #bae6fd;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .empty-edit-hint {
+      padding: 18px 12px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      color: #475569;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px;
+      font-size: 15px;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+    input[readonly] {
+      background: #f8fafc;
+      color: #334155;
+    }
+    .other-input {
+      margin-top: 6px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h3>相機與左下角小白板</h3>
+
+    <div class="btn-row">
+      <button type="button" class="btn-primary" id="btnStartCamera">開啟鏡頭</button>
+      <button type="button" class="btn-shutter" id="btnSnapPhoto" style="display:none;">拍照快門</button>
+      <button type="button" id="btnStopCamera" style="display:none;">關閉鏡頭</button>
+
+      <label class="file-btn btn-primary" for="galleryInput">照片圖庫</label>
+      <input id="galleryInput" type="file" accept="image/*" multiple style="display:none;" />
+
+      <button type="button" id="btnToggleAll">全選</button>
+      <button type="button" class="btn-save" id="btnSavePhoto">存入手機照片（已選 <span id="selCount">0</span> 張）</button>
+      <button type="button" id="btnClearList">清空清單</button>
+    </div>
+    <div class="status-note" id="camStatus">先填寫下方「拍照輸入欄位」再按「開啟鏡頭」即可在取景畫面即時看到左下角小白板；也可直接從「照片圖庫」選取</div>
+
+    <div class="camera-stage" id="cameraStage" title="點選切換下一張照片">
+      <video id="liveVideo" autoplay playsinline muted></video>
+      <img id="capturedPhoto" alt="拍攝畫面" />
+      <div class="placeholder" id="placeholder">按「開啟鏡頭」在取景畫面即時查看左下角小白板，或按「照片圖庫」加入照片</div>
+
+      <div class="board-bl">
+        <div class="board" id="boardPreview">
+          <div class="b-th">工程名稱</div>
+          <div class="b-td" id="vProject"></div>
+
+          <div class="b-th">營造廠</div>
+          <div class="b-td" id="vBuilder"></div>
+
+          <div class="b-th">承攬廠商</div>
+          <div class="b-td" id="vContractor"></div>
+
+          <div class="b-th">查驗項目</div>
+          <div class="b-td b-item" id="vItem"></div>
+
+          <div class="b-th">查驗位置</div>
+          <div class="b-td" id="vLocation"></div>
+
+          <div class="b-th">查驗人員</div>
+          <div class="person-row">
+            <div class="person-val" id="vInspector"></div>
+            <div class="person-mid-th">會驗人員</div>
+            <div class="person-val" id="vWitness"></div>
+          </div>
+
+          <div class="b-th">查驗時間</div>
+          <div class="b-td b-time" id="vTime"></div>
+
+          <div class="b-th b-last">查驗現況</div>
+          <div class="b-td b-last" id="vStatus"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="gallerySection" style="display:none;">
+      <div class="gallery-title">
+        <span>已拍照片清單（點縮圖切至「編輯照片」，左上 × 刪除，右上圓圈勾選存檔）</span>
+      </div>
+      <div class="gallery-grid" id="galleryGrid"></div>
+    </div>
+  </div>
+
+  <!-- 左右並排小分頁：拍照輸入欄位 | 編輯照片 -->
+  <div class="box">
+    <div class="tab-bar">
+      <button type="button" class="tab-btn active" data-tab="photoTab" id="tabBtnPhoto">拍照輸入欄位</button>
+      <button type="button" class="tab-btn" data-tab="editTab" id="tabBtnEdit">編輯照片</button>
+    </div>
+
+    <!-- 分頁 1：拍照用輸入欄位（不選任何照片時，單純給拍照用，不修改已拍照片） -->
+    <div id="photoTab">
+      <div class="preset-box">
+        <span class="preset-label">專案白板樣本（以「工程名稱」儲存與載入）</span>
+        <div class="preset-controls">
+          <select id="presetSelect">
+            <option value="">— 選擇已儲存的專案白板 —</option>
+          </select>
+          <button type="button" class="btn-save" id="btnSavePreset">儲存專案白板</button>
+          <button type="button" class="btn-danger-soft" id="btnDeletePreset">刪除樣本</button>
+        </div>
+      </div>
+
+      <div class="section-sub">拍照前填寫用：只供「拍照／加入照片」時套用，修改這裡不會改到已拍好的照片。</div>
+      <div class="field">
+        <label>工程名稱</label>
+        <input id="pProject" value="" placeholder="輸入工程名稱" />
+      </div>
+      <div class="field">
+        <label>營造廠</label>
+        <input id="pBuilder" value="" placeholder="輸入營造廠名稱" />
+      </div>
+      <div class="field">
+        <label>承攬廠商</label>
+        <input id="pContractor" value="" placeholder="輸入承攬廠商" />
+      </div>
+      <div class="field">
+        <label>查驗項目</label>
+        <textarea id="pItem" rows="2" placeholder="輸入查驗項目"></textarea>
+      </div>
+      <div class="field">
+        <label>查驗位置</label>
+        <input id="pLocation" value="" placeholder="輸入查驗位置" />
+      </div>
+      <div class="field">
+        <label>查驗人員</label>
+        <input id="pInspector" value="" placeholder="輸入查驗人員" />
+      </div>
+      <div class="field">
+        <label>會驗人員</label>
+        <input id="pWitness" value="" placeholder="輸入會驗人員" />
+      </div>
+      <div class="field">
+        <label>查驗時間（拍照時自動帶入目前時間）</label>
+        <input id="pTime" readonly />
+      </div>
+      <div class="field">
+        <label>查驗現況</label>
+        <select id="pStatus">
+          <option value="施工前" selected>施工前</option>
+          <option value="施工中">施工中</option>
+          <option value="施工後">施工後</option>
+          <option value="其他">其他</option>
+        </select>
+        <input id="pStatusOther" class="other-input" placeholder="自行輸入查驗現況（例如：複查、改善完成）" />
+      </div>
+      <div class="field">
+        <label>白板底色</label>
+        <select id="pBgMode">
+          <option value="semi" selected>半透明</option>
+          <option value="solid">白色</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 分頁 2：獨立的「編輯照片」區塊 -->
+    <div id="editTab" style="display:none;">
+      <div class="edit-box-header">
+        <span class="section-sub" style="margin:0;">只會套用到目前選定的那一張照片，不會影響其他張或拍照輸入欄位。</span>
+        <span class="edit-badge" id="editBadge">尚未選定照片</span>
+      </div>
+
+      <div class="empty-edit-hint" id="emptyEditHint">
+        請先點上方「已拍照片清單」中的任一張縮圖，即可在這裡獨立修改該張照片的小白板。
+      </div>
+
+      <div id="editFormFields" style="display:none;">
+        <div class="field">
+          <label>工程名稱</label>
+          <input id="eProject" placeholder="輸入工程名稱" />
+        </div>
+        <div class="field">
+          <label>營造廠</label>
+          <input id="eBuilder" placeholder="輸入營造廠名稱" />
+        </div>
+        <div class="field">
+          <label>承攬廠商</label>
+          <input id="eContractor" placeholder="輸入承攬廠商" />
+        </div>
+        <div class="field">
+          <label>查驗項目</label>
+          <textarea id="eItem" rows="2" placeholder="輸入查驗項目"></textarea>
+        </div>
+        <div class="field">
+          <label>查驗位置</label>
+          <input id="eLocation" placeholder="輸入查驗位置" />
+        </div>
+        <div class="field">
+          <label>查驗人員</label>
+          <input id="eInspector" placeholder="輸入查驗人員" />
+        </div>
+        <div class="field">
+          <label>會驗人員</label>
+          <input id="eWitness" placeholder="輸入會驗人員" />
+        </div>
+        <div class="field">
+          <label>查驗時間（該張照片拍攝時的時間）</label>
+          <input id="eTime" readonly />
+        </div>
+        <div class="field">
+          <label>查驗現況</label>
+          <select id="eStatus">
+            <option value="施工前">施工前</option>
+            <option value="施工中">施工中</option>
+            <option value="施工後">施工後</option>
+            <option value="其他">其他</option>
+          </select>
+          <input id="eStatusOther" class="other-input" placeholder="自行輸入查驗現況（例如：複查、改善完成）" />
+        </div>
+        <div class="field">
+          <label>白板底色</label>
+          <select id="eBgMode">
+            <option value="semi">半透明</option>
+            <option value="solid">白色</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn-edit" id="btnFinishEdit">完成編輯</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="saveCanvas" style="display:none;"></canvas>
+
+  <script>
+    const PRESET_STORAGE_KEY = "eng_board_project_presets_v1";
+
+    const boardPreview = document.getElementById("boardPreview");
+    const btnStartCamera = document.getElementById("btnStartCamera");
+    const btnSnapPhoto = document.getElementById("btnSnapPhoto");
+    const btnStopCamera = document.getElementById("btnStopCamera");
+    const btnToggleAll = document.getElementById("btnToggleAll");
+    const btnSavePhoto = document.getElementById("btnSavePhoto");
+    const btnClearList = document.getElementById("btnClearList");
+    const galleryInput = document.getElementById("galleryInput");
+    const cameraStage = document.getElementById("cameraStage");
+    const camStatus = document.getElementById("camStatus");
+    const selCount = document.getElementById("selCount");
+    const gallerySection = document.getElementById("gallerySection");
+    const galleryGrid = document.getElementById("galleryGrid");
+
+    const presetSelect = document.getElementById("presetSelect");
+    const btnSavePreset = document.getElementById("btnSavePreset");
+    const btnDeletePreset = document.getElementById("btnDeletePreset");
+
+    const tabBtnPhoto = document.getElementById("tabBtnPhoto");
+    const tabBtnEdit = document.getElementById("tabBtnEdit");
+    const photoTab = document.getElementById("photoTab");
+    const editTab = document.getElementById("editTab");
+    const editBadge = document.getElementById("editBadge");
+    const emptyEditHint = document.getElementById("emptyEditHint");
+    const editFormFields = document.getElementById("editFormFields");
+    const btnFinishEdit = document.getElementById("btnFinishEdit");
+
+    const liveVideo = document.getElementById("liveVideo");
+    const capturedPhoto = document.getElementById("capturedPhoto");
+    const placeholder = document.getElementById("placeholder");
+    const saveCanvas = document.getElementById("saveCanvas");
+
+    // 拍照用輸入欄位
+    const pEls = {
+      project: document.getElementById("pProject"),
+      builder: document.getElementById("pBuilder"),
+      contractor: document.getElementById("pContractor"),
+      item: document.getElementById("pItem"),
+      location: document.getElementById("pLocation"),
+      inspector: document.getElementById("pInspector"),
+      witness: document.getElementById("pWitness"),
+      time: document.getElementById("pTime"),
+      status: document.getElementById("pStatus"),
+      statusOther: document.getElementById("pStatusOther"),
+      bgMode: document.getElementById("pBgMode"),
+    };
+
+    // 單張照片獨立編輯欄位
+    const eEls = {
+      project: document.getElementById("eProject"),
+      builder: document.getElementById("eBuilder"),
+      contractor: document.getElementById("eContractor"),
+      item: document.getElementById("eItem"),
+      location: document.getElementById("eLocation"),
+      inspector: document.getElementById("eInspector"),
+      witness: document.getElementById("eWitness"),
+      time: document.getElementById("eTime"),
+      status: document.getElementById("eStatus"),
+      statusOther: document.getElementById("eStatusOther"),
+      bgMode: document.getElementById("eBgMode"),
+    };
+
+    const views = {
+      project: document.getElementById("vProject"),
+      builder: document.getElementById("vBuilder"),
+      contractor: document.getElementById("vContractor"),
+      item: document.getElementById("vItem"),
+      location: document.getElementById("vLocation"),
+      inspector: document.getElementById("vInspector"),
+      witness: document.getElementById("vWitness"),
+      time: document.getElementById("vTime"),
+      status: document.getElementById("vStatus"),
+    };
+
+    let photos = [];
+    let previewId = null;     // 大畫面預覽的照片 id
+    let editingId = null;     // 正在「編輯照片」分頁中獨立修改的照片 id
+    let isSyncingEdit = false;
+    let cameraStream = null;
+    let isCameraLive = false;
+
+    function loadPresetsMap() {
+      try {
+        const raw = localStorage.getItem(PRESET_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function savePresetsMap(map) {
+      try {
+        localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify(map));
+      } catch (_) {}
+    }
+
+    function refreshPresetDropdown(selectedName = "") {
+      const map = loadPresetsMap();
+      const names = Object.keys(map);
+      presetSelect.innerHTML = '<option value="">— 選擇已儲存的專案白板 —</option>';
+      names.forEach((name) => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        presetSelect.appendChild(opt);
+      });
+      if (selectedName && map[selectedName]) {
+        presetSelect.value = selectedName;
+      } else {
+        presetSelect.value = "";
+      }
+    }
+
+    function saveCurrentProjectPreset() {
+      const name = String(pEls.project.value || "").trim();
+      if (!name) {
+        camStatus.textContent = "請先在「工程名稱」輸入專案名稱，再按「儲存專案白板」。";
+        return;
+      }
+      const map = loadPresetsMap();
+      map[name] = {
+        project: name,
+        builder: pEls.builder.value,
+        contractor: pEls.contractor.value,
+        item: pEls.item.value,
+        location: pEls.location.value,
+        inspector: pEls.inspector.value,
+        witness: pEls.witness.value,
+        status: pEls.status.value,
+        statusOther: pEls.statusOther.value,
+        bgMode: pEls.bgMode.value,
+      };
+      savePresetsMap(map);
+      refreshPresetDropdown(name);
+      camStatus.textContent = `已儲存專案白板樣本：「${name}」。`;
+    }
+
+    function applyProjectPresetByName(name) {
+      if (!name) return;
+      const map = loadPresetsMap();
+      const data = map[name];
+      if (!data) return;
+
+      pEls.project.value = data.project || name;
+      pEls.builder.value = data.builder || "";
+      pEls.contractor.value = data.contractor || "";
+      pEls.item.value = data.item || "";
+      pEls.location.value = data.location || "";
+      pEls.inspector.value = data.inspector || "";
+      pEls.witness.value = data.witness || "";
+      pEls.status.value = data.status || "施工前";
+      pEls.statusOther.value = data.statusOther || "";
+      pEls.bgMode.value = data.bgMode || "semi";
+      syncOtherInputVisibility(pEls.status, pEls.statusOther);
+
+      refreshPreviewBoard();
+      camStatus.textContent = `已載入專案白板樣本：「${name}」。`;
+    }
+
+    function deleteSelectedPreset() {
+      const name = presetSelect.value;
+      if (!name) {
+        camStatus.textContent = "請先從下拉選單選擇要刪除的專案白板樣本。";
+        return;
+      }
+      const map = loadPresetsMap();
+      if (!map[name]) return;
+      delete map[name];
+      savePresetsMap(map);
+      refreshPresetDropdown("");
+      camStatus.textContent = `已刪除專案白板樣本：「${name}」。`;
+    }
+
+    function switchTab(tabName) {
+      const isPhoto = tabName === "photoTab";
+      tabBtnPhoto.classList.toggle("active", isPhoto);
+      tabBtnEdit.classList.toggle("active", !isPhoto);
+      photoTab.style.display = isPhoto ? "block" : "none";
+      editTab.style.display = isPhoto ? "none" : "block";
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()} 年 ${p(d.getMonth() + 1)} 月 ${p(d.getDate())} 日 ${p(d.getHours())} 時 ${p(d.getMinutes())} 分`;
+    }
+
+    function getResolvedStatusText(statusSelectVal, statusOtherVal) {
+      if (statusSelectVal === "其他") {
+        const custom = String(statusOtherVal || "").trim();
+        return custom || "其他";
+      }
+      return statusSelectVal;
+    }
+
+    function syncOtherInputVisibility(selectEl, inputEl) {
+      inputEl.style.display = selectEl.value === "其他" ? "block" : "none";
+    }
+
+    function getPhotoBoardData(photoObj) {
+      return {
+        project: photoObj.board.project,
+        builder: photoObj.board.builder,
+        contractor: photoObj.board.contractor,
+        item: photoObj.board.item,
+        location: photoObj.board.location,
+        inspector: photoObj.board.inspector,
+        witness: photoObj.board.witness,
+        time: photoObj.timeStr,
+        status: getResolvedStatusText(photoObj.board.status, photoObj.board.statusOther),
+        bgMode: photoObj.board.bgMode,
+      };
+    }
+
+    function getPhotoBoardDataFromPhotoInput() {
+      return {
+        project: pEls.project.value,
+        builder: pEls.builder.value,
+        contractor: pEls.contractor.value,
+        item: pEls.item.value,
+        location: pEls.location.value,
+        inspector: pEls.inspector.value,
+        witness: pEls.witness.value,
+        time: pEls.time.value,
+        status: getResolvedStatusText(pEls.status.value, pEls.statusOther.value),
+        bgMode: pEls.bgMode.value,
+      };
+    }
+
+    function renderBoard(data) {
+      views.project.textContent = data.project;
+      views.builder.textContent = data.builder;
+      views.contractor.textContent = data.contractor;
+      views.item.textContent = data.item;
+      views.location.textContent = data.location;
+      views.inspector.textContent = data.inspector;
+      views.witness.textContent = data.witness;
+      views.time.textContent = data.time;
+      views.status.textContent = data.status;
+
+      boardPreview.classList.toggle("solid-bg", data.bgMode === "solid");
+    }
+
+    function refreshPreviewBoard() {
+      if (isCameraLive) {
+        liveVideo.style.display = "block";
+        capturedPhoto.style.display = "none";
+        placeholder.style.display = "none";
+        renderBoard(getPhotoBoardDataFromPhotoInput());
+        return;
+      }
+
+      liveVideo.style.display = "none";
+      const p = photos.find((item) => item.id === previewId) || null;
+      if (p) {
+        capturedPhoto.src = p.src;
+        capturedPhoto.style.display = "block";
+        placeholder.style.display = "none";
+        renderBoard(getPhotoBoardData(p));
+      } else {
+        capturedPhoto.style.display = "none";
+        capturedPhoto.src = "";
+        placeholder.style.display = "flex";
+        renderBoard(getPhotoBoardDataFromPhotoInput());
+      }
+    }
+
+    async function startLiveCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        camStatus.textContent = "此瀏覽器或環境不支援內建鏡頭（需 HTTPS 或支援 getUserMedia）。";
+        return;
+      }
+      try {
+        stopLiveCamera(false);
+        pEls.time.value = nowTimeStr();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+        cameraStream = stream;
+        liveVideo.srcObject = stream;
+        isCameraLive = true;
+        btnSnapPhoto.style.display = "inline-block";
+        btnStopCamera.style.display = "inline-block";
+        refreshPreviewBoard();
+        camStatus.textContent = "已開啟內建鏡頭即時預覽，左下角小白板會同步顯示；填好資料後按「拍照快門」。";
+      } catch (err) {
+        isCameraLive = false;
+        btnSnapPhoto.style.display = "none";
+        btnStopCamera.style.display = "none";
+        refreshPreviewBoard();
+        camStatus.textContent = `無法開啟鏡頭：${err && err.message ? err.message : "請確認已允許相機權限或使用 HTTPS"}`;
+      }
+    }
+
+    function stopLiveCamera(updatePreview = true) {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((t) => t.stop());
+        cameraStream = null;
+      }
+      liveVideo.srcObject = null;
+      isCameraLive = false;
+      btnSnapPhoto.style.display = "none";
+      btnStopCamera.style.display = "none";
+      if (updatePreview) {
+        refreshPreviewBoard();
+      }
+    }
+
+    function snapFromLiveCamera() {
+      if (!isCameraLive || !liveVideo.videoWidth || !liveVideo.videoHeight) {
+        camStatus.textContent = "鏡頭尚未準備好，請稍候再按「拍照快門」。";
+        return;
+      }
+
+      const stamp = nowTimeStr();
+      pEls.time.value = stamp;
+
+      const w = liveVideo.videoWidth;
+      const h = liveVideo.videoHeight;
+      saveCanvas.width = w;
+      saveCanvas.height = h;
+      const ctx = saveCanvas.getContext("2d");
+      ctx.drawImage(liveVideo, 0, 0, w, h);
+      const dataUrl = saveCanvas.toDataURL("image/jpeg", 0.92);
+
+      const snapshotBoard = {
+        project: pEls.project.value,
+        builder: pEls.builder.value,
+        contractor: pEls.contractor.value,
+        item: pEls.item.value,
+        location: pEls.location.value,
+        inspector: pEls.inspector.value,
+        witness: pEls.witness.value,
+        status: pEls.status.value,
+        statusOther: pEls.statusOther.value,
+        bgMode: pEls.bgMode.value,
+      };
+
+      const newId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      photos.push({
+        id: newId,
+        src: dataUrl,
+        timeStr: stamp,
+        selected: false,
+        board: Object.assign({}, snapshotBoard),
+      });
+
+      renderGallery();
+      camStatus.textContent = `已拍下第 ${photos.length} 張照片（${stamp}），鏡頭持續預覽中；要看或改單張可按「關閉鏡頭」或點下方縮圖。`;
+    }
+
+    function updateSelectedCount() {
+      const cnt = photos.filter((p) => p.selected).length;
+      selCount.textContent = cnt;
+      if (photos.length > 0 && cnt === photos.length) {
+        btnToggleAll.textContent = "取消全選";
+      } else {
+        btnToggleAll.textContent = "全選";
+      }
+    }
+
+    function refreshEditTabState() {
+      const idx = photos.findIndex((p) => p.id === editingId);
+      if (idx === -1) {
+        editBadge.textContent = "尚未選定照片";
+        emptyEditHint.style.display = "block";
+        editFormFields.style.display = "none";
+        return;
+      }
+
+      const item = photos[idx];
+      emptyEditHint.style.display = "none";
+      editFormFields.style.display = "block";
+      editBadge.textContent = `目前編輯：第 ${idx + 1} 張（${item.timeStr}）`;
+
+      isSyncingEdit = true;
+      eEls.project.value = item.board.project;
+      eEls.builder.value = item.board.builder;
+      eEls.contractor.value = item.board.contractor;
+      eEls.item.value = item.board.item;
+      eEls.location.value = item.board.location;
+      eEls.inspector.value = item.board.inspector;
+      eEls.witness.value = item.board.witness;
+      eEls.time.value = item.timeStr;
+      eEls.status.value = item.board.status || "施工前";
+      eEls.statusOther.value = item.board.statusOther || "";
+      eEls.bgMode.value = item.board.bgMode || "semi";
+      syncOtherInputVisibility(eEls.status, eEls.statusOther);
+      isSyncingEdit = false;
+    }
+
+    function openEditForPhoto(id, autoSwitchToEditTab = true) {
+      const idx = photos.findIndex((p) => p.id === id);
+      if (idx === -1) return;
+      stopLiveCamera(false);
+      const item = photos[idx];
+      editingId = item.id;
+      previewId = item.id;
+
+      refreshEditTabState();
+      refreshPreviewBoard();
+      highlightThumbCards();
+
+      if (autoSwitchToEditTab) {
+        switchTab("editTab");
+      }
+    }
+
+    function highlightThumbCards() {
+      galleryGrid.querySelectorAll(".thumb-card").forEach((card) => {
+        const cid = card.dataset.id;
+        card.classList.toggle("active", cid === editingId);
+        const tag = card.querySelector(".thumb-edit-tag");
+        if (tag) {
+          tag.style.display = cid === editingId ? "block" : "none";
+        }
+      });
+    }
+
+    function onEditFieldChange() {
+      syncOtherInputVisibility(eEls.status, eEls.statusOther);
+      if (isSyncingEdit || !editingId) return;
+
+      const idx = photos.findIndex((p) => p.id === editingId);
+      if (idx === -1) return;
+      const item = photos[idx];
+
+      item.board = {
+        project: eEls.project.value,
+        builder: eEls.builder.value,
+        contractor: eEls.contractor.value,
+        item: eEls.item.value,
+        location: eEls.location.value,
+        inspector: eEls.inspector.value,
+        witness: eEls.witness.value,
+        status: eEls.status.value,
+        statusOther: eEls.statusOther.value,
+        bgMode: eEls.bgMode.value,
+      };
+
+      const card = galleryGrid.querySelector(`.thumb-card[data-id="${item.id}"]`);
+      if (card) {
+        const t = card.querySelector(".thumb-time");
+        if (t) {
+          t.textContent = `#${idx + 1} ${item.board.location || item.timeStr}`;
+        }
+      }
+
+      if (previewId === item.id) {
+        refreshPreviewBoard();
+      }
+    }
+
+    function deletePhotoById(id) {
+      const idx = photos.findIndex((p) => p.id === id);
+      if (idx === -1) return;
+      photos.splice(idx, 1);
+
+      if (editingId === id) {
+        editingId = null;
+      }
+
+      if (photos.length === 0) {
+        previewId = null;
+        renderGallery();
+        refreshEditTabState();
+        camStatus.textContent = "已刪除照片，目前清單已空。";
+        return;
+      }
+
+      if (previewId === id) {
+        const nextItem = photos[Math.min(idx, photos.length - 1)];
+        previewId = nextItem.id;
+      }
+
+      renderGallery();
+      refreshEditTabState();
+      refreshPreviewBoard();
+      camStatus.textContent = `已刪除 1 張照片（剩餘 ${photos.length} 張）。`;
+    }
+
+    function renderGallery() {
+      if (photos.length === 0) {
+        gallerySection.style.display = "none";
+        galleryGrid.innerHTML = "";
+        updateSelectedCount();
+        refreshPreviewBoard();
+        return;
+      }
+
+      gallerySection.style.display = "block";
+      galleryGrid.innerHTML = "";
+
+      photos.forEach((p, idx) => {
+        const card = document.createElement("div");
+        card.className =
+          "thumb-card" +
+          (p.selected ? " selected" : "") +
+          (p.id === editingId ? " active" : "");
+        card.dataset.id = p.id;
+
+        const img = document.createElement("img");
+        img.src = p.src;
+        img.alt = `照片 ${idx + 1}`;
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "thumb-del";
+        delBtn.textContent = "×";
+        delBtn.title = "刪除此張照片";
+
+        const check = document.createElement("div");
+        check.className = "thumb-check";
+        check.textContent = p.selected ? "✓" : "";
+
+        const editTag = document.createElement("div");
+        editTag.className = "thumb-edit-tag";
+        editTag.textContent = "編輯中";
+        editTag.style.display = p.id === editingId ? "block" : "none";
+
+        const timeTag = document.createElement("div");
+        timeTag.className = "thumb-time";
+        timeTag.textContent = `#${idx + 1} ${p.board.location || p.timeStr}`;
+
+        card.addEventListener("click", () => {
+          openEditForPhoto(p.id, true);
+        });
+
+        delBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          deletePhotoById(p.id);
+        });
+
+        check.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          p.selected = !p.selected;
+          card.classList.toggle("selected", p.selected);
+          check.textContent = p.selected ? "✓" : "";
+          updateSelectedCount();
+        });
+
+        card.appendChild(img);
+        card.appendChild(delBtn);
+        card.appendChild(check);
+        card.appendChild(editTag);
+        card.appendChild(timeTag);
+        galleryGrid.appendChild(card);
+      });
+
+      updateSelectedCount();
+    }
+
+    function buildMergedDataUrlFromPhoto(photoObj) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const w = img.naturalWidth;
+          const h = img.naturalHeight;
+          saveCanvas.width = w;
+          saveCanvas.height = h;
+          const ctx = saveCanvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+
+          const b = photoObj.board;
+          const bw = Math.round(w * 0.30);
+          const lw = Math.round(bw * 0.23);
+          const pad = Math.round(w * 0.022);
+          const baseRowH = Math.round(bw / 9.5);
+          const itemRowH = Math.round(baseRowH * 1.65);
+
+          const rows = [
+            { type: "single", label: "工程名稱", val: b.project },
+            { type: "single", label: "營造廠", val: b.builder },
+            { type: "single", label: "承攬廠商", val: b.contractor },
+            { type: "single", label: "查驗項目", val: b.item, isItem: true },
+            { type: "single", label: "查驗位置", val: b.location },
+            { type: "person", label: "查驗人員", inspector: b.inspector, mid: "會驗人員", witness: b.witness },
+            { type: "single", label: "查驗時間", val: photoObj.timeStr },
+            { type: "single", label: "查驗現況", val: getResolvedStatusText(b.status, b.statusOther) },
+          ];
+
+          const totalH = rows.reduce((sum, r) => sum + (r.isItem ? itemRowH : baseRowH), 0);
+          const bx = pad;
+          const by = h - totalH - pad;
+
+          ctx.fillStyle = b.bgMode === "solid" ? "#ffffff" : "rgba(255,255,255,0.65)";
+          ctx.fillRect(bx, by, bw, totalH);
+
+          ctx.strokeStyle = "#1e3a8a";
+          ctx.lineWidth = Math.max(1.5, Math.round(bw / 130));
+          ctx.strokeRect(bx, by, bw, totalH);
+
+          const fontPx = Math.max(11, Math.round(baseRowH * 0.48));
+          ctx.font = `bold ${fontPx}px "Microsoft JhengHei", sans-serif`;
+          ctx.textBaseline = "middle";
+
+          const textPadX = Math.max(5, Math.round(bw * 0.02));
+          let curY = by;
+
+          rows.forEach((r) => {
+            const rh = r.isItem ? itemRowH : baseRowH;
+
+            ctx.beginPath();
+            ctx.moveTo(bx, curY);
+            ctx.lineTo(bx + bw, curY);
+            ctx.moveTo(bx + lw, curY);
+            ctx.lineTo(bx + lw, curY + rh);
+            ctx.stroke();
+
+            ctx.fillStyle = "#0f172a";
+            ctx.fillText(r.label, bx + textPadX, curY + rh / 2 + 1);
+
+            if (r.type === "person") {
+              const rightAreaW = bw - lw;
+              const midW = Math.round(bw * 0.23);
+              const halfW = Math.round((rightAreaW - midW) / 2);
+              const midX = bx + lw + halfW;
+              const witnessX = midX + midW;
+
+              ctx.beginPath();
+              ctx.moveTo(midX, curY);
+              ctx.lineTo(midX, curY + rh);
+              ctx.moveTo(witnessX, curY);
+              ctx.lineTo(witnessX, curY + rh);
+              ctx.stroke();
+
+              ctx.fillText(String(r.inspector || ""), bx + lw + textPadX, curY + rh / 2 + 1);
+              ctx.fillText(r.mid, midX + textPadX, curY + rh / 2 + 1);
+              ctx.fillText(String(r.witness || ""), witnessX + textPadX, curY + rh / 2 + 1);
+            } else {
+              ctx.fillText(String(r.val || ""), bx + lw + textPadX, curY + rh / 2 + 1);
+            }
+
+            curY += rh;
+          });
+
+          resolve(saveCanvas.toDataURL("image/jpeg", 0.92));
+        };
+        img.src = photoObj.src;
+      });
+    }
+
+    async function saveSelectedToPhone() {
+      const selectedList = photos.filter((p) => p.selected);
+      if (selectedList.length === 0) {
+        camStatus.textContent = "請先點縮圖右上圓圈勾選至少一張要存入手機的照片。";
+        return;
+      }
+
+      const files = [];
+      for (let i = 0; i < selectedList.length; i++) {
+        const dataUrl = await buildMergedDataUrlFromPhoto(selectedList[i]);
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        files.push(new File([blob], `工程查驗_${Date.now()}_${i + 1}.jpg`, { type: "image/jpeg" }));
+      }
+
+      try {
+        if (navigator.canShare && navigator.canShare({ files })) {
+          await navigator.share({
+            files,
+            title: "工程查驗照片",
+          });
+          camStatus.textContent = `已開啟系統分享／儲存選單（共 ${files.length} 張），每張皆套用各自獨立小白板。`;
+          return;
+        }
+      } catch (_) {}
+
+      files.forEach((f) => {
+        const url = URL.createObjectURL(f);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = f.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      });
+      camStatus.textContent = `已觸發 ${files.length} 張照片下載，請至手機相簿或下載項目查看。`;
+    }
+
+    async function handleFilesAdded(fileList, sourceLabel) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+
+      stopLiveCamera(false);
+      const stamp = nowTimeStr();
+      pEls.time.value = stamp;
+
+      const snapshotBoard = {
+        project: pEls.project.value,
+        builder: pEls.builder.value,
+        contractor: pEls.contractor.value,
+        item: pEls.item.value,
+        location: pEls.location.value,
+        inspector: pEls.inspector.value,
+        witness: pEls.witness.value,
+        status: pEls.status.value,
+        statusOther: pEls.statusOther.value,
+        bgMode: pEls.bgMode.value,
+      };
+
+      let lastAddedId = null;
+      for (const file of files) {
+        const dataUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.readAsDataURL(file);
+        });
+        const newId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        photos.push({
+          id: newId,
+          src: dataUrl,
+          timeStr: stamp,
+          selected: false,
+          board: Object.assign({}, snapshotBoard),
+        });
+        lastAddedId = newId;
+      }
+
+      if (lastAddedId) {
+        previewId = lastAddedId;
+      }
+      renderGallery();
+      refreshPreviewBoard();
+      camStatus.textContent = `已從「${sourceLabel}」加入 ${files.length} 張照片（共 ${photos.length} 張）。「拍照輸入欄位」仍供下次拍照用；要改單張請點縮圖切至「編輯照片」。`;
+    }
+
+    btnStartCamera.addEventListener("click", startLiveCamera);
+    btnSnapPhoto.addEventListener("click", snapFromLiveCamera);
+    btnStopCamera.addEventListener("click", () => {
+      stopLiveCamera(true);
+      camStatus.textContent = "已關閉內建鏡頭。";
+    });
+    btnSavePhoto.addEventListener("click", saveSelectedToPhone);
+
+    btnSavePreset.addEventListener("click", saveCurrentProjectPreset);
+    presetSelect.addEventListener("change", (e) => applyProjectPresetByName(e.target.value));
+    btnDeletePreset.addEventListener("click", deleteSelectedPreset);
+
+    tabBtnPhoto.addEventListener("click", () => switchTab("photoTab"));
+    tabBtnEdit.addEventListener("click", () => {
+      if (!editingId && previewId) {
+        openEditForPhoto(previewId, true);
+        return;
+      }
+      refreshEditTabState();
+      switchTab("editTab");
+    });
+
+    btnFinishEdit.addEventListener("click", () => {
+      const idx = photos.findIndex((p) => p.id === editingId);
+      editingId = null;
+      highlightThumbCards();
+      switchTab("photoTab");
+      camStatus.textContent = idx !== -1
+        ? `已完成第 ${idx + 1} 張照片編輯，已回到「拍照輸入欄位」。`
+        : "已完成編輯，已回到「拍照輸入欄位」。";
+    });
+
+    btnToggleAll.addEventListener("click", () => {
+      if (photos.length === 0) {
+        camStatus.textContent = "目前沒有照片可全選。";
+        return;
+      }
+      const allSelected = photos.every((p) => p.selected);
+      photos.forEach((p) => {
+        p.selected = !allSelected;
+      });
+      renderGallery();
+      camStatus.textContent = allSelected ? "已取消全部勾選。" : `已全選共 ${photos.length} 張照片。`;
+    });
+
+    galleryInput.addEventListener("change", async (e) => {
+      await handleFilesAdded(e.target.files, "照片圖庫");
+      galleryInput.value = "";
+    });
+
+    cameraStage.addEventListener("click", () => {
+      if (isCameraLive || photos.length <= 1) return;
+      const curIdx = photos.findIndex((p) => p.id === previewId);
+      const nextIdx = (curIdx + 1) % photos.length;
+      previewId = photos[nextIdx].id;
+      refreshPreviewBoard();
+    });
+
+    btnClearList.addEventListener("click", () => {
+      stopLiveCamera(false);
+      photos = [];
+      previewId = null;
+      editingId = null;
+      renderGallery();
+      refreshEditTabState();
+      switchTab("photoTab");
+      camStatus.textContent = "已清空照片清單。";
+    });
+
+    // 拍照輸入欄位事件：即時更新鏡頭取景小白板，或未選照片時的預覽，不改已拍照片
+    Object.values(pEls).forEach((el) => {
+      if (el.readOnly) return;
+      const handler = () => {
+        syncOtherInputVisibility(pEls.status, pEls.statusOther);
+        if (isCameraLive || !previewId) {
+          refreshPreviewBoard();
+        }
+      };
+      el.addEventListener("input", handler);
+      el.addEventListener("change", handler);
+    });
+
+    // 單張「編輯照片」欄位事件：只改目前 editingId 那一張照片
+    Object.values(eEls).forEach((el) => {
+      if (el.readOnly) return;
+      el.addEventListener("input", onEditFieldChange);
+      el.addEventListener("change", onEditFieldChange);
+    });
+
+    window.addEventListener("pagehide", () => stopLiveCamera(false));
+
+    refreshPresetDropdown("");
+    pEls.time.value = nowTimeStr();
+    syncOtherInputVisibility(pEls.status, pEls.statusOther);
+    refreshPreviewBoard();
+  </script>
+</body>
+</html>
