@@ -440,6 +440,11 @@
       display: inline-block;
     }
 
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     .btn-primary {
       background: #1e3a8a;
       border-color: #1e3a8a;
@@ -449,6 +454,12 @@
     .btn-save {
       background: #15803d;
       border-color: #15803d;
+      color: #fff;
+    }
+
+    .btn-export {
+      background: #b45309;
+      border-color: #b45309;
       color: #fff;
     }
 
@@ -462,6 +473,74 @@
       background: #fee2e2;
       border-color: #fca5a5;
       color: #991b1b;
+    }
+
+    /* 匯出設定面板 */
+    .export-drawer {
+      display: none;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 8px;
+      margin-bottom: 10px;
+    }
+
+    .export-drawer.open {
+      display: block;
+    }
+
+    .export-drawer-title {
+      font-size: 13px;
+      font-weight: bold;
+      color: #92400e;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .export-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 480px) {
+      .export-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .export-opt-btn {
+      text-align: left;
+      background: #ffffff;
+      border: 1.5px solid #f59e0b;
+      color: #0f172a;
+      padding: 9px 10px;
+      border-radius: 7px;
+      line-height: 1.35;
+    }
+
+    .export-opt-btn strong {
+      display: block;
+      font-size: 13px;
+      color: #92400e;
+    }
+
+    .export-opt-btn span {
+      display: block;
+      font-size: 11px;
+      font-weight: normal;
+      color: #475569;
+      margin-top: 2px;
+    }
+
+    .export-hint {
+      font-size: 11px;
+      color: #78350f;
+      line-height: 1.4;
     }
 
     .status-note {
@@ -644,6 +723,17 @@
     .preset-controls button {
       padding: 7px 11px;
       font-size: 13px;
+    }
+
+    .naming-preview {
+      font-size: 11px;
+      color: #475569;
+      margin-top: 5px;
+      background: #ffffff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 5px;
+      padding: 4px 8px;
+      word-break: break-all;
     }
 
     .section-sub {
@@ -849,8 +939,39 @@
 
       <button type="button" id="btnToggleAll">全選</button>
       <button type="button" class="btn-save" id="btnSavePhoto">存入手機照片（已選 <span id="selCount">0</span> 張）</button>
+      <button type="button" class="btn-export" id="btnToggleExport">匯出報表／ZIP</button>
       <button type="button" id="btnClearList">清空清單</button>
     </div>
+
+    <!-- 匯出選項抽屜面板 -->
+    <div class="export-drawer" id="exportDrawer">
+      <div class="export-drawer-title">
+        <span>批次匯出已勾選照片（套用自動檔名規則）</span>
+        <button type="button" id="btnCloseExport" style="padding:2px 8px;font-size:12px;">收合</button>
+      </div>
+      <div class="export-grid">
+        <button type="button" class="export-opt-btn" id="btnExportZipLocation">
+          <strong>ZIP 打包（依「查驗位置」分資料夾）</strong>
+          <span>自動按樓層／位置建資料夾，內含已壓印小白板照片與查驗清冊 CSV</span>
+        </button>
+        <button type="button" class="export-opt-btn" id="btnExportZipStatus">
+          <strong>ZIP 打包（依「查驗現況」分資料夾）</strong>
+          <span>按施工前／施工中／施工後分類建資料夾，內含照片與查驗清冊 CSV</span>
+        </button>
+        <button type="button" class="export-opt-btn" id="btnExportPrintReport">
+          <strong>A4 工程查驗照片表（可列印／存 PDF）</strong>
+          <span>自動排版每頁 2 張照片＋右側完整查驗欄位表格，支援系統列印或存為 PDF</span>
+        </button>
+        <button type="button" class="export-opt-btn" id="btnExportCsvOnly">
+          <strong>僅匯出查驗清冊（CSV 表格）</strong>
+          <span>匯出含拍攝時間、工程欄位與對應照片檔名的清冊（Excel 可直接開啟）</span>
+        </button>
+      </div>
+      <div class="export-hint">
+        ※ 提示：若於 iPhone 使用「存入手機照片 → 儲存影像」，iOS 相簿會重新編排內部檔名；若要完整保留自訂檔名與分類資料夾，建議使用「ZIP 打包」或選擇「儲存到檔案」。
+      </div>
+    </div>
+
     <div class="status-note" id="camStatus">先填寫下方「拍照輸入欄位」再按「開啟鏡頭」即可在取景畫面即時看到左下角小白板；也可直接從「照片圖庫」選取</div>
 
     <div id="gallerySection" style="display:none;">
@@ -880,6 +1001,17 @@
           <button type="button" class="btn-save" id="btnSavePreset">儲存專案白板</button>
           <button type="button" class="btn-danger-soft" id="btnDeletePreset">刪除樣本</button>
         </div>
+      </div>
+
+      <!-- 檔名命名規則設定 -->
+      <div class="preset-box">
+        <span class="preset-label">存檔／匯出自動檔名規則</span>
+        <select id="namingRuleSelect" style="font-size:14px;padding:7px 8px;">
+          <option value="loc_first" selected>位置優先：日期_查驗位置_查驗項目_查驗現況_序號</option>
+          <option value="item_first">項目優先：日期_查驗項目_查驗位置_查驗現況_序號</option>
+          <option value="project_full">專案完整：工程名稱_日期時間_查驗位置_查驗現況_序號</option>
+        </select>
+        <div class="naming-preview" id="namingPreview">預覽檔名：20261214_施工前_01.jpg</div>
       </div>
 
       <div class="section-sub">拍照前填寫用：只供「拍照／加入照片」時套用，修改這裡不會改到已拍好的照片。</div>
@@ -1006,6 +1138,7 @@
 
   <script>
     const PRESET_STORAGE_KEY = "eng_board_project_presets_v1";
+    const NAMING_RULE_STORAGE_KEY = "eng_board_naming_rule_v1";
     const NEW_PRESET_OPTION_VALUE = "__NEW__";
 
     const boardPreview = document.getElementById("boardPreview");
@@ -1021,6 +1154,13 @@
     const btnToggleFullscreen = document.getElementById("btnToggleFullscreen");
     const btnToggleAll = document.getElementById("btnToggleAll");
     const btnSavePhoto = document.getElementById("btnSavePhoto");
+    const btnToggleExport = document.getElementById("btnToggleExport");
+    const btnCloseExport = document.getElementById("btnCloseExport");
+    const exportDrawer = document.getElementById("exportDrawer");
+    const btnExportZipLocation = document.getElementById("btnExportZipLocation");
+    const btnExportZipStatus = document.getElementById("btnExportZipStatus");
+    const btnExportPrintReport = document.getElementById("btnExportPrintReport");
+    const btnExportCsvOnly = document.getElementById("btnExportCsvOnly");
     const btnClearList = document.getElementById("btnClearList");
     const galleryInput = document.getElementById("galleryInput");
     const cameraStage = document.getElementById("cameraStage");
@@ -1034,6 +1174,8 @@
     const presetSelect = document.getElementById("presetSelect");
     const btnSavePreset = document.getElementById("btnSavePreset");
     const btnDeletePreset = document.getElementById("btnDeletePreset");
+    const namingRuleSelect = document.getElementById("namingRuleSelect");
+    const namingPreview = document.getElementById("namingPreview");
 
     const tabBtnPhoto = document.getElementById("tabBtnPhoto");
     const tabBtnEdit = document.getElementById("tabBtnEdit");
@@ -1097,6 +1239,7 @@
     let isCameraLive = false;
     let isFullscreenPhoto = false;
     let focusHideTimer = null;
+    let isBusyExporting = false;
 
     // 鏡頭縮放與對焦狀態
     let hardwareZoomSupported = false;
@@ -1113,6 +1256,231 @@
       shutterFlash.classList.remove("flash");
       void shutterFlash.offsetWidth;
       shutterFlash.classList.add("flash");
+    }
+
+    /* ================= 自動檔名規則輔助 ================= */
+    function sanitizeFileSegment(str, maxLen = 28) {
+      const cleaned = String(str || "")
+        .replace(/[\r\n\t]+/g, " ")
+        .replace(/[\\/:*?"<>|]/g, "-")
+        .replace(/\s+/g, "")
+        .replace(/^[.\-]+|[.\-]+$/g, "");
+      if (!cleaned) return "";
+      return cleaned.length > maxLen ? cleaned.slice(0, maxLen) : cleaned;
+    }
+
+    function parseCompactDateAndTime(timeStr) {
+      const m = String(timeStr || "").match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D+(\d{1,2})\D+(\d{1,2})/);
+      if (m) {
+        const yyyy = m[1];
+        const mm = m[2].padStart(2, "0");
+        const dd = m[3].padStart(2, "0");
+        const hh = m[4].padStart(2, "0");
+        const mi = m[5].padStart(2, "0");
+        return { datePart: `${yyyy}${mm}${dd}`, dateTimePart: `${yyyy}${mm}${dd}_${hh}${mi}` };
+      }
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, "0");
+      const dp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
+      return { datePart: dp, dateTimePart: `${dp}_${p(d.getHours())}${p(d.getMinutes())}` };
+    }
+
+    function buildFormattedPhotoFilename(boardObj, timeStr, indexOneBased, usedNameSet = null) {
+      const rule = namingRuleSelect.value || "loc_first";
+      const { datePart, dateTimePart } = parseCompactDateAndTime(timeStr);
+      const proj = sanitizeFileSegment(boardObj.project, 24);
+      const loc = sanitizeFileSegment(boardObj.location, 22);
+      const item = sanitizeFileSegment(boardObj.item, 24);
+      const status = sanitizeFileSegment(getResolvedStatusText(boardObj.status, boardObj.statusOther), 14);
+      const seq = String(indexOneBased).padStart(2, "0");
+
+      let parts = [];
+      if (rule === "item_first") {
+        parts = [datePart, item, loc, status, seq];
+      } else if (rule === "project_full") {
+        parts = [proj || "工程查驗", dateTimePart, loc, status, seq];
+      } else {
+        // loc_first（預設）
+        parts = [datePart, loc, item, status, seq];
+      }
+
+      const baseName = parts.filter(Boolean).join("_") || `工程查驗_${dateTimePart}_${seq}`;
+      let candidate = `${baseName}.jpg`;
+      if (usedNameSet) {
+        let dup = 2;
+        while (usedNameSet.has(candidate)) {
+          candidate = `${baseName}_${dup}.jpg`;
+          dup++;
+        }
+        usedNameSet.add(candidate);
+      }
+      return candidate;
+    }
+
+    function updateNamingPreview() {
+      const sampleBoard = {
+        project: pEls.project.value,
+        location: pEls.location.value,
+        item: pEls.item.value,
+        status: pEls.status.value,
+        statusOther: pEls.statusOther.value,
+      };
+      const sampleName = buildFormattedPhotoFilename(sampleBoard, pEls.time.value || nowTimeStr(), 1);
+      namingPreview.textContent = `預覽檔名：${sampleName}`;
+    }
+
+    /* ================= 純前端零依賴 ZIP 打包器（STORE 模式，支援 UTF-8 中文資料夾與檔名） ================= */
+    const CRC32_TABLE = (() => {
+      const tbl = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+          c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        tbl[i] = c >>> 0;
+      }
+      return tbl;
+    })();
+
+    function computeCrc32(bytes) {
+      let crc = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) {
+        crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function getDosDateTime(dateObj = new Date()) {
+      const year = Math.max(1980, dateObj.getFullYear());
+      const dosDate = ((year - 1980) << 9) | ((dateObj.getMonth() + 1) << 5) | dateObj.getDate();
+      const dosTime = (dateObj.getHours() << 11) | (dateObj.getMinutes() << 5) | Math.floor(dateObj.getSeconds() / 2);
+      return { dosDate, dosTime };
+    }
+
+    function buildZipBlob(entries) {
+      // entries: Array<{ path: string, data: Uint8Array, date?: Date }>
+      const encoder = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      entries.forEach((entry) => {
+        const cleanPath = String(entry.path || "").replace(/^\/+/, "");
+        const nameBytes = encoder.encode(cleanPath);
+        const dataBytes = entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data);
+        const crc = computeCrc32(dataBytes);
+        const { dosDate, dosTime } = getDosDateTime(entry.date || new Date());
+
+        // Local file header (30 bytes + name)
+        const localHeader = new Uint8Array(30 + nameBytes.length);
+        const ldv = new DataView(localHeader.buffer);
+        ldv.setUint32(0, 0x04034b50, true);
+        ldv.setUint16(4, 20, true); // version needed
+        ldv.setUint16(6, 0x0800, true); // UTF-8 flag
+        ldv.setUint16(8, 0, true); // method 0 = STORE (JPG 已壓縮不需二次壓縮)
+        ldv.setUint16(10, dosTime, true);
+        ldv.setUint16(12, dosDate, true);
+        ldv.setUint32(14, crc, true);
+        ldv.setUint32(18, dataBytes.length, true);
+        ldv.setUint32(22, dataBytes.length, true);
+        ldv.setUint16(26, nameBytes.length, true);
+        ldv.setUint16(28, 0, true);
+        localHeader.set(nameBytes, 30);
+
+        localParts.push(localHeader, dataBytes);
+
+        // Central directory header (46 bytes + name)
+        const centralHeader = new Uint8Array(46 + nameBytes.length);
+        const cdv = new DataView(centralHeader.buffer);
+        cdv.setUint32(0, 0x02014b50, true);
+        cdv.setUint16(4, 20, true);
+        cdv.setUint16(6, 20, true);
+        cdv.setUint16(8, 0x0800, true); // UTF-8 flag
+        cdv.setUint16(10, 0, true);
+        cdv.setUint16(12, dosTime, true);
+        cdv.setUint16(14, dosDate, true);
+        cdv.setUint32(16, crc, true);
+        cdv.setUint32(20, dataBytes.length, true);
+        cdv.setUint32(24, dataBytes.length, true);
+        cdv.setUint16(28, nameBytes.length, true);
+        cdv.setUint16(30, 0, true);
+        cdv.setUint16(32, 0, true);
+        cdv.setUint16(34, 0, true);
+        cdv.setUint16(36, 0, true);
+        cdv.setUint32(38, 0, true);
+        cdv.setUint32(42, offset, true);
+        centralHeader.set(nameBytes, 46);
+
+        centralParts.push(centralHeader);
+        offset += localHeader.length + dataBytes.length;
+      });
+
+      const centralDirSize = centralParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new Uint8Array(22);
+      const edv = new DataView(eocd.buffer);
+      edv.setUint32(0, 0x06054b50, true);
+      edv.setUint16(4, 0, true);
+      edv.setUint16(6, 0, true);
+      edv.setUint16(8, entries.length, true);
+      edv.setUint16(10, entries.length, true);
+      edv.setUint32(12, centralDirSize, true);
+      edv.setUint32(16, offset, true);
+      edv.setUint16(20, 0, true);
+
+      return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
+    }
+
+    function escapeCsvCell(val) {
+      const s = String(val == null ? "" : val).replace(/\r?\n/g, " ");
+      if (/[",]/.test(s)) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    }
+
+    function buildCsvBytes(records) {
+      const headers = ["序號", "分類資料夾", "照片檔名", "工程名稱", "營造廠", "承攬廠商", "查驗項目", "查驗位置", "查驗人員", "會驗人員", "查驗時間", "查驗現況"];
+      const lines = [headers.map(escapeCsvCell).join(",")];
+      records.forEach((r, idx) => {
+        const row = [
+          idx + 1,
+          r.folderName || "",
+          r.fileName,
+          r.board.project,
+          r.board.builder,
+          r.board.contractor,
+          r.board.item,
+          r.board.location,
+          r.board.inspector,
+          r.board.witness,
+          r.timeStr,
+          getResolvedStatusText(r.board.status, r.board.statusOther),
+        ];
+        lines.push(row.map(escapeCsvCell).join(","));
+      });
+      const csvText = "\uFEFF" + lines.join("\r\n");
+      return new TextEncoder().encode(csvText);
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 8000);
+    }
+
+    function dataUrlToUint8Array(dataUrl) {
+      const base64 = (dataUrl.split(",")[1] || "");
+      const bin = atob(base64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        arr[i] = bin.charCodeAt(i);
+      }
+      return arr;
     }
 
     /* ================= EXIF 讀取與寫入輔助（純前端 JPEG APP1） ================= */
@@ -1646,6 +2014,7 @@
       syncOtherInputVisibility(pEls.status, pEls.statusOther);
 
       refreshPreviewBoard();
+      updateNamingPreview();
       pEls.project.focus();
       camStatus.textContent = "已建立空白專案白板欄位，請輸入「工程名稱」與資料後按「儲存專案白板」。";
     }
@@ -1697,6 +2066,7 @@
       syncOtherInputVisibility(pEls.status, pEls.statusOther);
 
       refreshPreviewBoard();
+      updateNamingPreview();
       camStatus.textContent = `已載入專案白板樣本：「${val}」。`;
     }
 
@@ -1884,7 +2254,6 @@
         return;
       }
 
-      // 觸發原廠感快門閃光效果
       triggerShutterFlashEffect();
 
       const nowObj = new Date();
@@ -2333,42 +2702,371 @@
     }
 
     async function saveSelectedToPhone() {
+      if (isBusyExporting) return;
       const selectedList = photos.filter((p) => p.selected);
       if (selectedList.length === 0) {
         camStatus.textContent = "請先點縮圖右上圓圈勾選至少一張要存入手機的照片。";
         return;
       }
 
-      const files = [];
-      for (let i = 0; i < selectedList.length; i++) {
-        const dataUrl = await buildMergedDataUrlFromPhoto(selectedList[i]);
-        const res = await fetch(dataUrl);
-        const blob = await res.blob();
-        files.push(new File([blob], `工程查驗_${Date.now()}_${i + 1}.jpg`, { type: "image/jpeg" }));
+      isBusyExporting = true;
+      btnSavePhoto.disabled = true;
+      try {
+        const usedNames = new Set();
+        const files = [];
+        for (let i = 0; i < selectedList.length; i++) {
+          camStatus.textContent = `正在處理第 ${i + 1} / ${selectedList.length} 張照片...`;
+          const item = selectedList[i];
+          const dataUrl = await buildMergedDataUrlFromPhoto(item);
+          const res = await fetch(dataUrl);
+          const blob = await res.blob();
+          const fileName = buildFormattedPhotoFilename(item.board, item.timeStr, i + 1, usedNames);
+          files.push(new File([blob], fileName, { type: "image/jpeg" }));
+        }
+
+        try {
+          if (navigator.canShare && navigator.canShare({ files })) {
+            await navigator.share({
+              files,
+              title: "工程查驗照片",
+            });
+            camStatus.textContent = `已開啟系統分享／儲存選單（共 ${files.length} 張），每張皆套用自動檔名規則與 EXIF。`;
+            return;
+          }
+        } catch (_) {}
+
+        files.forEach((f) => {
+          triggerBlobDownload(f, f.name);
+        });
+        camStatus.textContent = `已觸發 ${files.length} 張照片下載（依自動檔名規則命名）。`;
+      } finally {
+        isBusyExporting = false;
+        btnSavePhoto.disabled = false;
+      }
+    }
+
+    /* ================= 匯出功能：ZIP（依資料夾分類＋CSV）與 A4 照片表 ================= */
+    async function exportSelectedAsZip(groupMode) {
+      if (isBusyExporting) return;
+      const selectedList = photos.filter((p) => p.selected);
+      if (selectedList.length === 0) {
+        camStatus.textContent = "請先勾選至少一張照片再執行 ZIP 打包匯出。";
+        return;
       }
 
+      isBusyExporting = true;
       try {
-        if (navigator.canShare && navigator.canShare({ files })) {
-          await navigator.share({
-            files,
-            title: "工程查驗照片",
-          });
-          camStatus.textContent = `已開啟系統分享／儲存選單（共 ${files.length} 張），每張皆套用各自獨立小白板與 EXIF。`;
-          return;
-        }
-      } catch (_) {}
+        const { datePart } = parseCompactDateAndTime(nowTimeStr());
+        const projPrefix = sanitizeFileSegment(selectedList[0].board.project, 20) || "工程查驗";
+        const modeLabel = groupMode === "status" ? "依查驗現況分類" : "依查驗位置分類";
+        const rootFolder = `${projPrefix}_${datePart}_${modeLabel}`;
 
-      files.forEach((f) => {
-        const url = URL.createObjectURL(f);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = f.name;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        const zipEntries = [];
+        const csvRecords = [];
+        const usedPathSet = new Set();
+
+        for (let i = 0; i < selectedList.length; i++) {
+          camStatus.textContent = `正在合成並打包第 ${i + 1} / ${selectedList.length} 張照片...`;
+          const item = selectedList[i];
+          const mergedDataUrl = await buildMergedDataUrlFromPhoto(item);
+          const jpgBytes = dataUrlToUint8Array(mergedDataUrl);
+
+          const rawFolder = groupMode === "status"
+            ? getResolvedStatusText(item.board.status, item.board.statusOther)
+            : (item.board.location || "未填寫位置");
+          const folderName = sanitizeFileSegment(rawFolder, 24) || (groupMode === "status" ? "未分類現況" : "未填寫位置");
+
+          const baseFileName = buildFormattedPhotoFilename(item.board, item.timeStr, i + 1);
+          const stem = baseFileName.replace(/\.jpg$/i, "");
+          let fullPath = `${rootFolder}/${folderName}/${baseFileName}`;
+          let finalFileName = baseFileName;
+          let dup = 2;
+          while (usedPathSet.has(fullPath)) {
+            finalFileName = `${stem}_${dup}.jpg`;
+            fullPath = `${rootFolder}/${folderName}/${finalFileName}`;
+            dup++;
+          }
+          usedPathSet.add(fullPath);
+
+          zipEntries.push({
+            path: fullPath,
+            data: jpgBytes,
+            date: new Date(),
+          });
+
+          csvRecords.push({
+            folderName,
+            fileName: finalFileName,
+            board: item.board,
+            timeStr: item.timeStr,
+          });
+        }
+
+        const csvBytes = buildCsvBytes(csvRecords);
+        zipEntries.push({
+          path: `${rootFolder}/查驗清冊.csv`,
+          data: csvBytes,
+          date: new Date(),
+        });
+
+        camStatus.textContent = "正在產生 ZIP 壓縮檔...";
+        const zipBlob = buildZipBlob(zipEntries);
+        const zipFileName = `${rootFolder}.zip`;
+        triggerBlobDownload(zipBlob, zipFileName);
+        camStatus.textContent = `已完成「${zipFileName}」打包下載（共 ${selectedList.length} 張照片＋查驗清冊 CSV）。`;
+      } finally {
+        isBusyExporting = false;
+      }
+    }
+
+    function exportSelectedAsCsvOnly() {
+      const selectedList = photos.filter((p) => p.selected);
+      if (selectedList.length === 0) {
+        camStatus.textContent = "請先勾選至少一張照片再匯出查驗清冊 CSV。";
+        return;
+      }
+      const usedNames = new Set();
+      const csvRecords = selectedList.map((item, idx) => {
+        const fn = buildFormattedPhotoFilename(item.board, item.timeStr, idx + 1, usedNames);
+        const locFolder = sanitizeFileSegment(item.board.location, 24) || "未填寫位置";
+        return {
+          folderName: locFolder,
+          fileName: fn,
+          board: item.board,
+          timeStr: item.timeStr,
+        };
       });
-      camStatus.textContent = `已觸發 ${files.length} 張照片下載，請至手機相簿或下載項目查看。`;
+      const csvBytes = buildCsvBytes(csvRecords);
+      const blob = new Blob([csvBytes], { type: "text/csv;charset=utf-8;" });
+      const { datePart } = parseCompactDateAndTime(nowTimeStr());
+      const projPrefix = sanitizeFileSegment(selectedList[0].board.project, 20) || "工程查驗";
+      triggerBlobDownload(blob, `${projPrefix}_${datePart}_查驗清冊.csv`);
+      camStatus.textContent = `已匯出查驗清冊 CSV（共 ${selectedList.length} 筆紀錄）。`;
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function exportSelectedAsPrintableReport() {
+      if (isBusyExporting) return;
+      const selectedList = photos.filter((p) => p.selected);
+      if (selectedList.length === 0) {
+        camStatus.textContent = "請先勾選至少一張照片再產生 A4 工程查驗照片表。";
+        return;
+      }
+
+      isBusyExporting = true;
+      try {
+        const usedNames = new Set();
+        const itemsHtmlData = [];
+        for (let i = 0; i < selectedList.length; i++) {
+          camStatus.textContent = `正在排版第 ${i + 1} / ${selectedList.length} 張報表照片...`;
+          const item = selectedList[i];
+          const mergedUrl = await buildMergedDataUrlFromPhoto(item);
+          const fn = buildFormattedPhotoFilename(item.board, item.timeStr, i + 1, usedNames);
+          itemsHtmlData.push({
+            index: i + 1,
+            imgUrl: mergedUrl,
+            fileName: fn,
+            board: item.board,
+            timeStr: item.timeStr,
+            statusText: getResolvedStatusText(item.board.status, item.board.statusOther),
+          });
+        }
+
+        const reportTitle = itemsHtmlData[0].board.project || "工程施工查驗照片表";
+        const pages = [];
+        for (let i = 0; i < itemsHtmlData.length; i += 2) {
+          pages.push(itemsHtmlData.slice(i, i + 2));
+        }
+
+        const pageBlocks = pages.map((pair, pIdx) => {
+          const cards = pair.map((entry) => `
+            <div class="photo-record">
+              <div class="photo-col">
+                <img src="${entry.imgUrl}" alt="查驗照片 ${entry.index}" />
+              </div>
+              <div class="meta-col">
+                <table class="meta-table">
+                  <tr><th>照片編號</th><td>第 ${entry.index} 張（${escapeHtml(entry.fileName)}）</td></tr>
+                  <tr><th>工程名稱</th><td>${escapeHtml(entry.board.project)}</td></tr>
+                  <tr><th>營造廠</th><td>${escapeHtml(entry.board.builder)}</td></tr>
+                  <tr><th>承攬廠商</th><td>${escapeHtml(entry.board.contractor)}</td></tr>
+                  <tr><th>查驗項目</th><td class="pre-line">${escapeHtml(entry.board.item)}</td></tr>
+                  <tr><th>查驗位置</th><td>${escapeHtml(entry.board.location)}</td></tr>
+                  <tr><th>查驗／會驗</th><td>查驗：${escapeHtml(entry.board.inspector)} ／ 會驗：${escapeHtml(entry.board.witness)}</td></tr>
+                  <tr><th>查驗時間</th><td>${escapeHtml(entry.timeStr)}</td></tr>
+                  <tr><th>查驗現況</th><td><strong>${escapeHtml(entry.statusText)}</strong></td></tr>
+                </table>
+              </div>
+            </div>
+          `).join("");
+
+          return `
+            <section class="a4-page">
+              <header class="page-header">
+                <div class="doc-title">${escapeHtml(reportTitle)} — 工程查驗照片表</div>
+                <div class="doc-page">第 ${pIdx + 1} 頁 ／ 共 ${pages.length} 頁</div>
+              </header>
+              <div class="records-wrap">${cards}</div>
+            </section>
+          `;
+        }).join("");
+
+        const htmlDoc = `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(reportTitle)} - 工程查驗照片表</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Microsoft JhengHei", sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      background: #1e3a8a;
+      color: #fff;
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      z-index: 100;
+    }
+    .toolbar button {
+      background: #facc15;
+      color: #0f172a;
+      border: none;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: bold;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .a4-page {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 12px auto;
+      padding: 10mm;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+    }
+    .a4-page:last-child { page-break-after: auto; }
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 2px solid #1e3a8a;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+    .doc-title { font-size: 16px; font-weight: bold; color: #1e3a8a; }
+    .doc-page { font-size: 12px; color: #475569; }
+    .records-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+    .photo-record {
+      display: grid;
+      grid-template-columns: 52% 48%;
+      border: 1.5px solid #1e3a8a;
+      height: 126mm;
+    }
+    .photo-col {
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-right: 1.5px solid #1e3a8a;
+    }
+    .photo-col img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .meta-col {
+      display: flex;
+      flex-direction: column;
+    }
+    .meta-table {
+      width: 100%;
+      height: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .meta-table th, .meta-table td {
+      border-bottom: 1px solid #94a3b8;
+      padding: 5px 7px;
+      vertical-align: middle;
+      word-break: break-word;
+    }
+    .meta-table tr:last-child th, .meta-table tr:last-child td {
+      border-bottom: none;
+    }
+    .meta-table th {
+      width: 78px;
+      background: #f1f5f9;
+      color: #1e3a8a;
+      text-align: center;
+      border-right: 1px solid #94a3b8;
+      white-space: nowrap;
+    }
+    .pre-line { white-space: pre-line; }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .a4-page {
+        width: auto;
+        min-height: auto;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>共 ${itemsHtmlData.length} 張查驗照片（${pages.length} 頁 A4）— 點右側按鈕可直接列印或另存 PDF</span>
+    <button type="button" onclick="window.print()">列印 ／ 另存 PDF</button>
+  </div>
+  ${pageBlocks}
+</body>
+</html>`;
+
+        const reportBlob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
+        const reportUrl = URL.createObjectURL(reportBlob);
+        const win = window.open(reportUrl, "_blank");
+        if (!win) {
+          const { datePart } = parseCompactDateAndTime(nowTimeStr());
+          const projPrefix = sanitizeFileSegment(reportTitle, 20) || "工程查驗";
+          triggerBlobDownload(reportBlob, `${projPrefix}_${datePart}_查驗照片表.html`);
+          camStatus.textContent = "瀏覽器阻擋彈出視窗，已改為直接下載 A4 查驗照片表檔案（開啟即可列印存 PDF）。";
+        } else {
+          camStatus.textContent = `已開啟 A4 工程查驗照片表（共 ${itemsHtmlData.length} 張），點右上角「列印／另存 PDF」即可輸出。`;
+        }
+      } finally {
+        isBusyExporting = false;
+      }
     }
 
     async function handleFilesAdded(fileList, sourceLabel) {
@@ -2454,6 +3152,26 @@
     });
     btnSavePhoto.addEventListener("click", saveSelectedToPhone);
 
+    // 匯出抽屜控制
+    btnToggleExport.addEventListener("click", () => {
+      exportDrawer.classList.toggle("open");
+    });
+    btnCloseExport.addEventListener("click", () => {
+      exportDrawer.classList.remove("open");
+    });
+    btnExportZipLocation.addEventListener("click", () => exportSelectedAsZip("location"));
+    btnExportZipStatus.addEventListener("click", () => exportSelectedAsZip("status"));
+    btnExportPrintReport.addEventListener("click", exportSelectedAsPrintableReport);
+    btnExportCsvOnly.addEventListener("click", exportSelectedAsCsvOnly);
+
+    // 檔名規則選擇與記憶
+    namingRuleSelect.addEventListener("change", () => {
+      try {
+        localStorage.setItem(NAMING_RULE_STORAGE_KEY, namingRuleSelect.value);
+      } catch (_) {}
+      updateNamingPreview();
+    });
+
     btnSavePreset.addEventListener("click", saveCurrentProjectPreset);
     presetSelect.addEventListener("change", (e) => applyProjectPresetByName(e.target.value));
     btnDeletePreset.addEventListener("click", deleteSelectedPreset);
@@ -2535,6 +3253,7 @@
       if (el.readOnly) return;
       const handler = () => {
         syncOtherInputVisibility(pEls.status, pEls.statusOther);
+        updateNamingPreview();
         if (isCameraLive || !previewId) {
           refreshPreviewBoard();
         }
@@ -2551,9 +3270,17 @@
 
     window.addEventListener("pagehide", () => stopLiveCamera(false));
 
+    try {
+      const savedRule = localStorage.getItem(NAMING_RULE_STORAGE_KEY);
+      if (savedRule && Array.from(namingRuleSelect.options).some((o) => o.value === savedRule)) {
+        namingRuleSelect.value = savedRule;
+      }
+    } catch (_) {}
+
     refreshPresetDropdown("");
     pEls.time.value = nowTimeStr();
     syncOtherInputVisibility(pEls.status, pEls.statusOther);
+    updateNamingPreview();
     refreshPreviewBoard();
   </script>
 </body>
