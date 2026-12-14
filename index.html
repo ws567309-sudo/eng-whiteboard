@@ -86,6 +86,28 @@
       pointer-events: none;
     }
 
+    /* 點擊對焦框 */
+    .focus-reticle {
+      position: absolute;
+      width: 68px;
+      height: 68px;
+      margin-left: -34px;
+      margin-top: -34px;
+      border: 2px solid #facc15;
+      border-radius: 6px;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.55), inset 0 0 8px rgba(250, 204, 21, 0.35);
+      z-index: 6;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(1.25);
+      transition: opacity 0.25s ease, transform 0.2s ease;
+    }
+
+    .focus-reticle.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
     /* 取景框右上角精簡功能鍵（不遮擋左下小白板） */
     .stage-top-actions {
       position: absolute;
@@ -713,10 +735,11 @@
 </head>
 <body>
   <div class="box">
-    <div class="camera-stage" id="cameraStage" title="點選切換下一張照片">
+    <div class="camera-stage" id="cameraStage" title="點選對焦或切換下一張照片">
       <video id="liveVideo" autoplay playsinline muted></video>
       <img id="capturedPhoto" alt="拍攝畫面" />
       <div class="placeholder" id="placeholder">按下方「開啟鏡頭」在取景畫面即時查看左下角小白板，或按「照片圖庫」加入照片</div>
+      <div class="focus-reticle" id="focusReticle"></div>
 
       <div class="board-bl">
         <div class="board" id="boardPreview">
@@ -959,6 +982,7 @@
     const btnClearList = document.getElementById("btnClearList");
     const galleryInput = document.getElementById("galleryInput");
     const cameraStage = document.getElementById("cameraStage");
+    const focusReticle = document.getElementById("focusReticle");
     const camStatus = document.getElementById("camStatus");
     const selCount = document.getElementById("selCount");
     const gallerySection = document.getElementById("gallerySection");
@@ -1029,20 +1053,29 @@
     let cameraStream = null;
     let isCameraLive = false;
     let isFullscreenPhoto = false;
+    let focusHideTimer = null;
 
-    // 鏡頭縮放狀態
+    // 鏡頭縮放與對焦狀態
     let hardwareZoomSupported = false;
     let zoomMin = 1;
     let zoomMax = 4;
     let zoomStep = 0.1;
     let currentZoom = 1;
 
-    function configureZoomControlsForStream(stream) {
+    let supportsFocusMode = false;
+    let supportsPointsOfInterest = false;
+    let availableFocusModes = [];
+
+    function configureCameraCapabilities(stream) {
       hardwareZoomSupported = false;
       zoomMin = 1;
       zoomMax = 4;
       zoomStep = 0.1;
       currentZoom = 1;
+
+      supportsFocusMode = false;
+      supportsPointsOfInterest = false;
+      availableFocusModes = [];
 
       const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
       if (track && typeof track.getCapabilities === "function") {
@@ -1055,6 +1088,14 @@
             zoomStep = Number(caps.zoom.step) || 0.1;
             const settings = typeof track.getSettings === "function" ? track.getSettings() : {};
             currentZoom = typeof settings.zoom === "number" ? settings.zoom : Math.max(zoomMin, 1);
+          }
+
+          if (caps && Array.isArray(caps.focusMode) && caps.focusMode.length > 0) {
+            supportsFocusMode = true;
+            availableFocusModes = caps.focusMode.slice();
+          }
+          if (caps && ("pointsOfInterest" in caps)) {
+            supportsPointsOfInterest = Boolean(caps.pointsOfInterest);
           }
         } catch (_) {}
       }
@@ -1079,6 +1120,73 @@
 
       updateZoomUI(currentZoom);
       liveVideo.style.transform = "scale(1)";
+    }
+
+    function showFocusReticleAt(clientX, clientY) {
+      const rect = cameraStage.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = Math.max(24, Math.min(rect.width - 24, clientX - rect.left));
+      const y = Math.max(24, Math.min(rect.height - 24, clientY - rect.top));
+
+      focusReticle.style.left = `${x}px`;
+      focusReticle.style.top = `${y}px`;
+      focusReticle.classList.remove("active");
+      void focusReticle.offsetWidth;
+      focusReticle.classList.add("active");
+
+      if (focusHideTimer) {
+        clearTimeout(focusHideTimer);
+      }
+      focusHideTimer = setTimeout(() => {
+        focusReticle.classList.remove("active");
+      }, 1100);
+    }
+
+    async function triggerTapFocus(clientX, clientY) {
+      showFocusReticleAt(clientX, clientY);
+      const track = cameraStream && cameraStream.getVideoTracks ? cameraStream.getVideoTracks()[0] : null;
+      const rect = cameraStage.getBoundingClientRect();
+      const nx = rect.width > 0 ? Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) : 0.5;
+      const ny = rect.height > 0 ? Math.max(0, Math.min(1, (clientY - rect.top) / rect.height)) : 0.5;
+
+      let appliedHardwareFocus = false;
+      if (track && typeof track.applyConstraints === "function") {
+        const adv = {};
+        if (supportsPointsOfInterest) {
+          adv.pointsOfInterest = [{ x: nx, y: ny }];
+        }
+        if (supportsFocusMode) {
+          if (availableFocusModes.includes("single-shot")) {
+            adv.focusMode = "single-shot";
+          } else if (availableFocusModes.includes("continuous")) {
+            adv.focusMode = "continuous";
+          }
+        }
+        if (Object.keys(adv).length > 0) {
+          try {
+            await track.applyConstraints({ advanced: [adv] });
+            appliedHardwareFocus = true;
+            // 若支援 single-shot，短暫後切回 continuous 方便後續持續自動對焦
+            if (adv.focusMode === "single-shot" && availableFocusModes.includes("continuous")) {
+              setTimeout(async () => {
+                if (!isCameraLive || !cameraStream) return;
+                const curTrack = cameraStream.getVideoTracks ? cameraStream.getVideoTracks()[0] : null;
+                if (curTrack && typeof curTrack.applyConstraints === "function") {
+                  try {
+                    await curTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+                  } catch (_) {}
+                }
+              }, 900);
+            }
+          } catch (_) {
+            appliedHardwareFocus = false;
+          }
+        }
+      }
+
+      camStatus.textContent = appliedHardwareFocus
+        ? `已觸發對焦（${Math.round(nx * 100)}%, ${Math.round(ny * 100)}%）。`
+        : "已標示對焦位置（此瀏覽器／裝置由系統自動對焦，不開放指定對焦點）。";
     }
 
     function updateZoomUI(val) {
@@ -1128,7 +1236,7 @@
           await req.call(cameraStage);
         }
       } catch (_) {}
-      camStatus.textContent = "已切換至全畫面拍照模式，可使用上方倍率按鈕或滑桿縮放，按紅色快門鍵拍照。";
+      camStatus.textContent = "已切換至全畫面拍照模式，點畫面可對焦，按底部紅色快門鍵拍照。";
     }
 
     async function exitFullscreenPhotoMode() {
@@ -1366,15 +1474,17 @@
         cameraStream = stream;
         liveVideo.srcObject = stream;
         isCameraLive = true;
-        configureZoomControlsForStream(stream);
+        configureCameraCapabilities(stream);
         stageTopActions.classList.add("active");
         stageShutterWrap.classList.add("active");
         zoomBar.classList.add("active");
         syncFullscreenButtonLabel();
         refreshPreviewBoard();
-        camStatus.textContent = hardwareZoomSupported
-          ? "已開啟鏡頭即時預覽（支援鏡頭變焦），可直接點倍率按鈕或拖動滑桿放大縮小。"
-          : "已開啟鏡頭即時預覽，可直接點倍率按鈕或拖動滑桿放大縮小。";
+
+        const focusInfo = (supportsFocusMode || supportsPointsOfInterest)
+          ? "支援點選對焦"
+          : "系統自動對焦";
+        camStatus.textContent = `已開啟高畫質鏡頭預覽（${focusInfo}），點畫面可對焦，下方可調整縮放倍率。`;
       } catch (err) {
         isCameraLive = false;
         stageTopActions.classList.remove("active");
@@ -1393,6 +1503,7 @@
       }
       liveVideo.srcObject = null;
       liveVideo.style.transform = "scale(1)";
+      focusReticle.classList.remove("active");
       isCameraLive = false;
       currentZoom = 1;
       stageTopActions.classList.remove("active");
@@ -2006,8 +2117,12 @@
       galleryInput.value = "";
     });
 
-    cameraStage.addEventListener("click", () => {
-      if (isCameraLive || photos.length <= 1) return;
+    cameraStage.addEventListener("click", (ev) => {
+      if (isCameraLive) {
+        triggerTapFocus(ev.clientX, ev.clientY);
+        return;
+      }
+      if (photos.length <= 1) return;
       const curIdx = photos.findIndex((p) => p.id === previewId);
       const nextIdx = (curIdx + 1) % photos.length;
       previewId = photos[nextIdx].id;
