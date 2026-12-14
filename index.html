@@ -54,8 +54,8 @@
       z-index: 10001;
     }
 
-    .camera-stage.fullscreen-mode .stage-controls {
-      bottom: 28px;
+    .camera-stage.fullscreen-mode .stage-bottom-bar {
+      bottom: 24px;
       z-index: 10002;
     }
 
@@ -65,6 +65,7 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+      transform-origin: center center;
       display: none;
     }
 
@@ -90,23 +91,100 @@
       pointer-events: none;
     }
 
-    /* 取景框底部中央快門與控制列 */
-    .stage-controls {
+    /* 取景框底部控制區：縮放列 + 快門與關閉/全畫面按鈕 */
+    .stage-bottom-bar {
       position: absolute;
       left: 0;
       right: 0;
       bottom: 14px;
       z-index: 4;
       display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px;
+      pointer-events: none;
+    }
+
+    .stage-bottom-bar.active {
+      display: flex;
+    }
+
+    /* 縮放倍率按鈕與滑桿列 */
+    .zoom-bar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 14px;
+      padding: 6px 10px;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      pointer-events: auto;
+      max-width: 92%;
+    }
+
+    .zoom-presets {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .zoom-chip {
+      min-width: 38px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      background: rgba(15, 23, 42, 0.65);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: bold;
+      line-height: 1;
+    }
+
+    .zoom-chip.active {
+      background: #facc15;
+      border-color: #facc15;
+      color: #0f172a;
+    }
+
+    .zoom-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 210px;
+      max-width: 100%;
+    }
+
+    .zoom-slider-row input[type="range"] {
+      flex: 1;
+      padding: 0;
+      margin: 0;
+      height: 20px;
+      accent-color: #facc15;
+      cursor: pointer;
+    }
+
+    .zoom-readout {
+      font-size: 11px;
+      font-weight: bold;
+      color: #facc15;
+      min-width: 36px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .stage-controls {
+      display: flex;
       align-items: center;
       justify-content: center;
       gap: 14px;
-      padding: 0 12px;
       pointer-events: auto;
-    }
-
-    .stage-controls.active {
-      display: flex;
     }
 
     .shutter-circle-btn {
@@ -627,12 +705,27 @@
         </div>
       </div>
 
-      <div class="stage-controls" id="stageControls">
-        <button type="button" class="stage-pill-btn" id="btnStopCamera">關閉鏡頭</button>
-        <button type="button" class="shutter-circle-btn" id="btnSnapPhoto" aria-label="拍照快門" title="拍照快門">
-          <span class="shutter-inner-dot"></span>
-        </button>
-        <button type="button" class="stage-pill-btn" id="btnToggleFullscreen">全畫面</button>
+      <div class="stage-bottom-bar" id="stageBottomBar">
+        <div class="zoom-bar" id="zoomBar">
+          <div class="zoom-presets" id="zoomPresets">
+            <button type="button" class="zoom-chip active" data-zoom="1">1x</button>
+            <button type="button" class="zoom-chip" data-zoom="1.5">1.5x</button>
+            <button type="button" class="zoom-chip" data-zoom="2">2x</button>
+            <button type="button" class="zoom-chip" data-zoom="3">3x</button>
+          </div>
+          <div class="zoom-slider-row">
+            <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1" aria-label="縮放倍率" />
+            <span class="zoom-readout" id="zoomReadout">1.0x</span>
+          </div>
+        </div>
+
+        <div class="stage-controls" id="stageControls">
+          <button type="button" class="stage-pill-btn" id="btnStopCamera">關閉鏡頭</button>
+          <button type="button" class="shutter-circle-btn" id="btnSnapPhoto" aria-label="拍照快門" title="拍照快門">
+            <span class="shutter-inner-dot"></span>
+          </button>
+          <button type="button" class="stage-pill-btn" id="btnToggleFullscreen">全畫面</button>
+        </div>
       </div>
     </div>
 
@@ -803,7 +896,11 @@
 
     const boardPreview = document.getElementById("boardPreview");
     const btnStartCamera = document.getElementById("btnStartCamera");
-    const stageControls = document.getElementById("stageControls");
+    const stageBottomBar = document.getElementById("stageBottomBar");
+    const zoomBar = document.getElementById("zoomBar");
+    const zoomPresets = document.getElementById("zoomPresets");
+    const zoomSlider = document.getElementById("zoomSlider");
+    const zoomReadout = document.getElementById("zoomReadout");
     const btnSnapPhoto = document.getElementById("btnSnapPhoto");
     const btnStopCamera = document.getElementById("btnStopCamera");
     const btnToggleFullscreen = document.getElementById("btnToggleFullscreen");
@@ -883,6 +980,88 @@
     let isCameraLive = false;
     let isFullscreenPhoto = false;
 
+    // 鏡頭縮放狀態
+    let hardwareZoomSupported = false;
+    let zoomMin = 1;
+    let zoomMax = 4;
+    let zoomStep = 0.1;
+    let currentZoom = 1;
+
+    function configureZoomControlsForStream(stream) {
+      hardwareZoomSupported = false;
+      zoomMin = 1;
+      zoomMax = 4;
+      zoomStep = 0.1;
+      currentZoom = 1;
+
+      const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+      if (track && typeof track.getCapabilities === "function") {
+        try {
+          const caps = track.getCapabilities();
+          if (caps && caps.zoom && typeof caps.zoom.max === "number" && caps.zoom.max > caps.zoom.min) {
+            hardwareZoomSupported = true;
+            zoomMin = Number(caps.zoom.min) || 1;
+            zoomMax = Number(caps.zoom.max) || 4;
+            zoomStep = Number(caps.zoom.step) || 0.1;
+            const settings = typeof track.getSettings === "function" ? track.getSettings() : {};
+            currentZoom = typeof settings.zoom === "number" ? settings.zoom : Math.max(zoomMin, 1);
+          }
+        } catch (_) {}
+      }
+
+      zoomSlider.min = String(zoomMin);
+      zoomSlider.max = String(zoomMax);
+      zoomSlider.step = String(zoomStep);
+      zoomSlider.value = String(currentZoom);
+
+      // 依可用範圍動態生成倍率按鈕
+      const candidates = [zoomMin < 0.9 ? Number(zoomMin.toFixed(1)) : null, 1, 1.5, 2, 3, zoomMax >= 4 ? 4 : null]
+        .filter((v, idx, arr) => v !== null && v >= zoomMin && v <= zoomMax && arr.indexOf(v) === idx);
+
+      zoomPresets.innerHTML = "";
+      candidates.forEach((val) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "zoom-chip";
+        btn.dataset.zoom = String(val);
+        btn.textContent = `${Number.isInteger(val) ? val : val.toFixed(1)}x`;
+        zoomPresets.appendChild(btn);
+      });
+
+      updateZoomUI(currentZoom);
+      liveVideo.style.transform = "scale(1)";
+    }
+
+    function updateZoomUI(val) {
+      zoomSlider.value = String(val);
+      zoomReadout.textContent = `${val.toFixed(1)}x`;
+      zoomPresets.querySelectorAll(".zoom-chip").forEach((chip) => {
+        const target = parseFloat(chip.dataset.zoom);
+        chip.classList.toggle("active", Math.abs(target - val) < 0.06);
+      });
+    }
+
+    async function setCameraZoom(rawZoom) {
+      const clamped = Math.min(zoomMax, Math.max(zoomMin, Number(rawZoom) || 1));
+      currentZoom = clamped;
+      updateZoomUI(clamped);
+
+      const track = cameraStream && cameraStream.getVideoTracks ? cameraStream.getVideoTracks()[0] : null;
+      if (hardwareZoomSupported && track && typeof track.applyConstraints === "function") {
+        try {
+          await track.applyConstraints({ advanced: [{ zoom: clamped }] });
+          liveVideo.style.transform = "scale(1)";
+          return;
+        } catch (_) {
+          // 若部分裝置 applyConstraints 失敗，改以數位裁切縮放作為備援
+          hardwareZoomSupported = false;
+        }
+      }
+
+      // 數位預覽放大備援（不影響左下角小白板）
+      liveVideo.style.transform = `scale(${clamped})`;
+    }
+
     function isStageFullscreenActive() {
       const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
       return isFullscreenPhoto || fsEl === cameraStage;
@@ -902,7 +1081,7 @@
           await req.call(cameraStage);
         }
       } catch (_) {}
-      camStatus.textContent = "已切換至全畫面拍照模式，按紅色快門鍵即可拍照；按「退出全畫面」可返回。";
+      camStatus.textContent = "已切換至全畫面拍照模式，可使用上方倍率按鈕或滑桿縮放，按紅色快門鍵拍照。";
     }
 
     async function exitFullscreenPhotoMode() {
@@ -1128,13 +1307,16 @@
         cameraStream = stream;
         liveVideo.srcObject = stream;
         isCameraLive = true;
-        stageControls.classList.add("active");
+        configureZoomControlsForStream(stream);
+        stageBottomBar.classList.add("active");
         syncFullscreenButtonLabel();
         refreshPreviewBoard();
-        camStatus.textContent = "已開啟內建鏡頭即時預覽，左下角小白板會同步顯示；填好資料後按畫面底部快門鍵拍照，或按「全畫面」放大取景。";
+        camStatus.textContent = hardwareZoomSupported
+          ? "已開啟鏡頭即時預覽（支援鏡頭變焦），可直接點倍率按鈕或拖動滑桿放大縮小。"
+          : "已開啟鏡頭即時預覽，可直接點倍率按鈕或拖動滑桿放大縮小。";
       } catch (err) {
         isCameraLive = false;
-        stageControls.classList.remove("active");
+        stageBottomBar.classList.remove("active");
         await exitFullscreenPhotoMode();
         refreshPreviewBoard();
         camStatus.textContent = `無法開啟鏡頭：${err && err.message ? err.message : "請確認已允許相機權限或使用 HTTPS"}`;
@@ -1147,8 +1329,10 @@
         cameraStream = null;
       }
       liveVideo.srcObject = null;
+      liveVideo.style.transform = "scale(1)";
       isCameraLive = false;
-      stageControls.classList.remove("active");
+      currentZoom = 1;
+      stageBottomBar.classList.remove("active");
       if (isStageFullscreenActive()) {
         exitFullscreenPhotoMode();
       }
@@ -1171,7 +1355,18 @@
       saveCanvas.width = w;
       saveCanvas.height = h;
       const ctx = saveCanvas.getContext("2d");
-      ctx.drawImage(liveVideo, 0, 0, w, h);
+
+      // 若目前使用數位縮放備援（非硬體 zoom），依當前倍率裁切中央區域輸出
+      if (!hardwareZoomSupported && currentZoom > 1.001) {
+        const sw = w / currentZoom;
+        const sh = h / currentZoom;
+        const sx = (w - sw) / 2;
+        const sy = (h - sh) / 2;
+        ctx.drawImage(liveVideo, sx, sy, sw, sh, 0, 0, w, h);
+      } else {
+        ctx.drawImage(liveVideo, 0, 0, w, h);
+      }
+
       const dataUrl = saveCanvas.toDataURL("image/jpeg", 0.92);
 
       const snapshotBoard = {
@@ -1576,6 +1771,19 @@
       refreshPreviewBoard();
       camStatus.textContent = `已從「${sourceLabel}」加入 ${files.length} 張照片（共 ${photos.length} 張）。「拍照輸入欄位」仍供下次拍照用；要改單張請點縮圖切至「編輯照片」。`;
     }
+
+    // 縮放控制列事件
+    zoomBar.addEventListener("click", (ev) => ev.stopPropagation());
+    zoomPresets.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const chip = ev.target.closest(".zoom-chip");
+      if (!chip) return;
+      setCameraZoom(parseFloat(chip.dataset.zoom));
+    });
+    zoomSlider.addEventListener("input", (ev) => {
+      ev.stopPropagation();
+      setCameraZoom(parseFloat(ev.target.value));
+    });
 
     btnStartCamera.addEventListener("click", startLiveCamera);
     btnSnapPhoto.addEventListener("click", (ev) => {
