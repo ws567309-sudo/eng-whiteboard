@@ -3363,16 +3363,17 @@
       const totalPages = Math.ceil(items.length / perPage);
 
       // 每張卡片佔 4 列：標頭列 + 照片列 + 備註列 + 間隔列
-      // 每頁共 1（標題）+ 1（空列）+ 3 * 4（三列卡片）+ 1（分頁空列）= 15 列
+      // 每頁共 1（頁首）+ 1（空列）+ 3 * 4（三列卡片）+ 1（頁底空列）= 15 列
       const rowsPerPage = 15;
       const rowXmlList = [];
       const mergeCells = [];
       const anchors = [];
 
-      // 5 欄：A(0), B(1), C(2: 窄間隔), D(3), E(4)
-      const colWidths = [18, 36, 1.5, 18, 36];
-      const photoBoxWidthPx = 416;
-      const photoBoxHeightPx = 232;
+      // 5 欄：A(0), B(1), C(2: 中間窄分隔欄), D(3), E(4)
+      // 每組雙欄寬度約 54 字元（約 383 px），照片列高 186pt（約 248 px），貼齊框邊減少留白
+      const colWidths = [16, 38, 1.8, 16, 38];
+      const cardBoxWidthPx = 376;
+      const cardBoxHeightPx = 242;
       const emuPerPx = 9525;
 
       function cellXml(colIdx, rowOneBased, val, styleIdx, type = "s") {
@@ -3386,25 +3387,37 @@
         return `<c r="${ref}" s="${styleIdx}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(val)}</t></is></c>`;
       }
 
+      function fitCoverOrContain(natW, natH, boxW, boxH) {
+        const w = (natW && natH) ? natW : boxW;
+        const h = (natW && natH) ? natH : boxH;
+        // 讓照片盡量撐滿卡片框（略微放大貼邊，避免左右/上下出現大塊留白）
+        const scale = Math.max((boxW - 4) / w, (boxH - 4) / h);
+        const drawW = Math.max(80, Math.round(w * scale));
+        const drawH = Math.max(80, Math.round(h * scale));
+        const padX = Math.max(1, Math.round((boxW - drawW) / 2));
+        const padY = Math.max(1, Math.round((boxH - drawH) / 2));
+        return { drawW, drawH, padX, padY };
+      }
+
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
         const slice = items.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
         const pageStartRow = pageIdx * rowsPerPage + 1;
 
-        // 頁首列
+        // 頁首列：A1:E1 統一深藍底色，左側工程名稱，右側頁碼
         const titleRow = pageStartRow;
         mergeCells.push(`A${titleRow}:D${titleRow}`);
         const titleCells = [
-          cellXml(0, titleRow, `${rawProj} — 工程查驗清冊（每頁 6 張）`, 1),
+          cellXml(0, titleRow, `${rawProj} — 工程查驗清冊（每頁6張）`, 1),
           cellXml(1, titleRow, "", 1),
           cellXml(2, titleRow, "", 1),
           cellXml(3, titleRow, "", 1),
-          cellXml(4, titleRow, `第 ${pageIdx + 1} 頁 ／ 共 ${totalPages} 頁`, 2),
+          cellXml(4, titleRow, `第${pageIdx + 1}頁 / 共${totalPages}頁`, 2),
         ];
-        rowXmlList.push(`<row r="${titleRow}" ht="22" customHeight="1">${titleCells.join("")}</row>`);
+        rowXmlList.push(`<row r="${titleRow}" ht="24" customHeight="1">${titleCells.join("")}</row>`);
 
         // 緊湊空列
         const topGapRow = pageStartRow + 1;
-        rowXmlList.push(`<row r="${topGapRow}" ht="3" customHeight="1">${cellXml(0, topGapRow, "", 0)}</row>`);
+        rowXmlList.push(`<row r="${topGapRow}" ht="4" customHeight="1">${cellXml(0, topGapRow, "", 0)}</row>`);
 
         for (let rIdx = 0; rIdx < 3; rIdx++) {
           const leftIt = slice[rIdx * 2] || null;
@@ -3417,7 +3430,7 @@
           const remarkRow = baseRow + 2;
           const gapRow = baseRow + 3;
 
-          // 標頭列：左卡 A..B、右卡 D..E
+          // 卡片標頭列：左卡 A..B、右卡 D..E
           const hCells = [];
           if (leftIt) {
             hCells.push(cellXml(0, headRow, `#${leftIt.index} ${leftIt.status}`, 3));
@@ -3432,9 +3445,9 @@
           } else {
             hCells.push(cellXml(3, headRow, "", 0), cellXml(4, headRow, "", 0));
           }
-          rowXmlList.push(`<row r="${headRow}" ht="19" customHeight="1">${hCells.join("")}</row>`);
+          rowXmlList.push(`<row r="${headRow}" ht="20" customHeight="1">${hCells.join("")}</row>`);
 
-          // 照片列：合併 A..B 與 D..E，照片幾乎滿框減少留白
+          // 照片列：合併 A..B 與 D..E
           mergeCells.push(`A${photoRow}:B${photoRow}`);
           mergeCells.push(`D${photoRow}:E${photoRow}`);
           const pCells = [
@@ -3444,21 +3457,10 @@
             cellXml(3, photoRow, "", 5),
             cellXml(4, photoRow, "", 5),
           ];
-          rowXmlList.push(`<row r="${photoRow}" ht="176" customHeight="1">${pCells.join("")}</row>`);
-
-          const fitToBox = (natW, natH, boxW, boxH) => {
-            const w = (natW && natH) ? natW : boxW;
-            const h = (natW && natH) ? natH : boxH;
-            const scale = Math.min((boxW - 2) / w, (boxH - 2) / h);
-            const drawW = Math.max(60, Math.round(w * scale));
-            const drawH = Math.max(60, Math.round(h * scale));
-            const padX = Math.max(1, Math.round((boxW - drawW) / 2));
-            const padY = Math.max(1, Math.round((boxH - drawH) / 2));
-            return { drawW, drawH, padX, padY };
-          };
+          rowXmlList.push(`<row r="${photoRow}" ht="186" customHeight="1">${pCells.join("")}</row>`);
 
           if (leftIt) {
-            const box = fitToBox(leftIt.imgWidth, leftIt.imgHeight, photoBoxWidthPx, photoBoxHeightPx);
+            const box = fitCoverOrContain(leftIt.imgWidth, leftIt.imgHeight, cardBoxWidthPx, cardBoxHeightPx);
             anchors.push({
               mediaIndex: leftIt.mediaIndex,
               name: `Photo_${leftIt.index}`,
@@ -3472,7 +3474,7 @@
           }
 
           if (rightIt) {
-            const box = fitToBox(rightIt.imgWidth, rightIt.imgHeight, photoBoxWidthPx, photoBoxHeightPx);
+            const box = fitCoverOrContain(rightIt.imgWidth, rightIt.imgHeight, cardBoxWidthPx, cardBoxHeightPx);
             anchors.push({
               mediaIndex: rightIt.mediaIndex,
               name: `Photo_${rightIt.index}`,
@@ -3485,7 +3487,7 @@
             });
           }
 
-          // 備註列：合併 A..B 與 D..E，緊湊留白供填寫
+          // 備註列：合併 A..B 與 D..E，留出乾淨填寫／手寫高度
           mergeCells.push(`A${remarkRow}:B${remarkRow}`);
           mergeCells.push(`D${remarkRow}:E${remarkRow}`);
           const rCells = [
@@ -3495,10 +3497,10 @@
             cellXml(3, remarkRow, "備註：", 6),
             cellXml(4, remarkRow, "", 6),
           ];
-          rowXmlList.push(`<row r="${remarkRow}" ht="22" customHeight="1">${rCells.join("")}</row>`);
+          rowXmlList.push(`<row r="${remarkRow}" ht="20" customHeight="1">${rCells.join("")}</row>`);
 
-          // 卡片間隔列
-          rowXmlList.push(`<row r="${gapRow}" ht="4" customHeight="1">${cellXml(0, gapRow, "", 0)}</row>`);
+          // 三列卡片之間的緊湊間隔列
+          rowXmlList.push(`<row r="${gapRow}" ht="5" customHeight="1">${cellXml(0, gapRow, "", 0)}</row>`);
         }
 
         const pageEndGapRow = pageStartRow + rowsPerPage - 1;
@@ -3523,7 +3525,7 @@
   ${colsXml}
   <sheetData>${rowXmlList.join("")}</sheetData>
   ${mergeXml}
-  <pageMargins left="0.2" right="0.2" top="0.25" bottom="0.25" header="0.15" footer="0.15"/>
+  <pageMargins left="0.2" right="0.2" top="0.2" bottom="0.2" header="0.1" footer="0.1"/>
   <pageSetup paperSize="9" orientation="portrait" fitToPage="1" fitToWidth="1" fitToHeight="${totalPages === 1 ? 1 : 0}"/>
   <drawing r:id="rId1"/>
 </worksheet>`;
@@ -3573,11 +3575,11 @@
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <fonts count="6">
     <font><sz val="11"/><name val="Microsoft JhengHei"/><family val="2"/></font>
-    <font><b/><sz val="12"/><name val="Microsoft JhengHei"/><family val="2"/></font>
-    <font><sz val="9.5"/><color rgb="FF475569"/><name val="Microsoft JhengHei"/><family val="2"/></font>
-    <font><b/><sz val="9.5"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/><family val="2"/></font>
-    <font><sz val="8.5"/><color rgb="FF334155"/><name val="Microsoft JhengHei"/><family val="2"/></font>
-    <font><b/><sz val="9.5"/><color rgb="FF0F172A"/><name val="Microsoft JhengHei"/><family val="2"/></font>
+    <font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/><family val="2"/></font>
+    <font><sz val="10"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/><family val="2"/></font>
+    <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/><family val="2"/></font>
+    <font><sz val="9"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/><family val="2"/></font>
+    <font><b/><sz val="10"/><color rgb="FF0F172A"/><name val="Microsoft JhengHei"/><family val="2"/></font>
   </fonts>
   <fills count="4">
     <fill><patternFill patternType="none"/></fill>
@@ -3595,18 +3597,18 @@
     </border>
     <border>
       <left/><right/><top/>
-      <bottom><style>medium</style><color rgb="FFCBD5E1"/></bottom>
+      <bottom><style>medium</style><color rgb="FF1E3A8A"/></bottom>
     </border>
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
   <cellXfs count="7">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
     <xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-    <xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-    <xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
   </cellXfs>
 </styleSheet>`;
 
