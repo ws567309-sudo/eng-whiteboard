@@ -975,8 +975,8 @@
           <span>每頁 6 張（2 欄 × 3 列）滿框照片＋下方留白「備註：」欄位，可直接輸入或手寫</span>
         </button>
         <button type="button" class="export-opt-btn" id="btnExportExcelSheet">
-          <strong>匯出查驗清冊每頁 6 張（Excel 表格）</strong>
-          <span>雙擊用 Excel 開啟，採相同 2 欄 × 3 列照片＋留白「備註：」儲存格排版</span>
+          <strong>匯出查驗清冊每頁 6 張（.xlsx 表格）</strong>
+          <span>標準 Excel .xlsx 封包內嵌照片，採 2 欄 × 3 列卡片＋留白「備註：」儲存格排版</span>
         </button>
       </div>
       <div class="export-hint">
@@ -1643,6 +1643,55 @@
         arr[i] = bin.charCodeAt(i);
       }
       return arr;
+    }
+
+    function getJpegDimensionsFromBytes(bytes) {
+      try {
+        if (!bytes || bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+        let pos = 2;
+        while (pos + 9 < bytes.length) {
+          if (bytes[pos] !== 0xff) {
+            pos++;
+            continue;
+          }
+          const marker = bytes[pos + 1];
+          if (marker === 0xda || marker === 0xd9) break;
+          const segLen = (bytes[pos + 2] << 8) | bytes[pos + 3];
+          if (segLen < 2) break;
+          if (
+            marker === 0xc0 || marker === 0xc1 || marker === 0xc2 || marker === 0xc3 ||
+            marker === 0xc5 || marker === 0xc6 || marker === 0xc7 ||
+            marker === 0xc9 || marker === 0xca || marker === 0xcb ||
+            marker === 0xcd || marker === 0xce || marker === 0xcf
+          ) {
+            const h = (bytes[pos + 5] << 8) | bytes[pos + 6];
+            const w = (bytes[pos + 7] << 8) | bytes[pos + 8];
+            if (w > 0 && h > 0) return { width: w, height: h };
+          }
+          pos += 2 + segLen;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function xmlEscape(str) {
+      return String(str == null ? "" : str)
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function excelColName(colZeroBased) {
+      let n = colZeroBased + 1;
+      let out = "";
+      while (n > 0) {
+        const rem = (n - 1) % 26;
+        out = String.fromCharCode(65 + rem) + out;
+        n = Math.floor((n - 1) / 26);
+      }
+      return out;
     }
 
     /* ================= EXIF 讀取與寫入輔助（純前端 JPEG APP1） ================= */
@@ -2976,7 +3025,7 @@
       camStatus.textContent = `已下載 ${files.length} 張自訂檔名照片（含 EXIF 拍攝資訊）。`;
     }
 
-    /* ================= 批次匯出功能（ZIP 分類資料夾 / A4 每頁 6 張留白備註列印報表 / Excel 查驗清冊每頁 6 張） ================= */
+    /* ================= 批次匯出功能（ZIP 分類資料夾 / A4 每頁 6 張留白備註列印報表 / 真實 .xlsx 查驗清冊每頁 6 張） ================= */
     function getTargetPhotosForExport() {
       const selected = photos.filter((p) => p.selected);
       if (selected.length > 0) return selected;
@@ -3307,7 +3356,323 @@
       }
     }
 
-    /* 2. 匯出查驗清冊每頁 6 張（Excel .xls 表格，採相同 2 欄 × 3 列照片＋下方留白「備註：」儲存格排版） */
+    /* 2. 匯出查驗清冊每頁 6 張（真實 .xlsx OpenXML 封包，內嵌 JPEG 圖片，採 2 欄 × 3 列照片＋下方留白「備註：」儲存格排版） */
+    function buildXlsxBlobFromSixPerPage(rawProj, items) {
+      const encoder = new TextEncoder();
+      const perPage = 6;
+      const totalPages = Math.ceil(items.length / perPage);
+
+      // 每張卡片佔 4 列：標頭列 + 照片列 + 備註列 + 間隔列
+      // 每頁共 1（標題）+ 1（空列）+ 3 * 4（三列卡片）+ 1（分頁空列）= 15 列
+      const rowsPerPage = 15;
+      const rowXmlList = [];
+      const mergeCells = [];
+      const rowHeights = {};
+      const anchors = [];
+
+      // 5 欄：A(0), B(1), C(2: 間隔), D(3), E(4)
+      const colWidths = [16, 30, 3, 16, 30];
+      const photoBoxWidthPx = 336;
+      const photoBoxHeightPx = 216;
+      const emuPerPx = 9525;
+
+      function cellXml(colIdx, rowOneBased, val, styleIdx, type = "s") {
+        const ref = `${excelColName(colIdx)}${rowOneBased}`;
+        if (val === "" || val == null) {
+          return `<c r="${ref}" s="${styleIdx}"/>`;
+        }
+        if (type === "n") {
+          return `<c r="${ref}" s="${styleIdx}"><v>${Number(val)}</v></c>`;
+        }
+        return `<c r="${ref}" s="${styleIdx}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(val)}</t></is></c>`;
+      }
+
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+        const slice = items.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
+        const pageStartRow = pageIdx * rowsPerPage + 1;
+
+        // 頁首列
+        const titleRow = pageStartRow;
+        rowHeights[titleRow] = 28;
+        mergeCells.push(`A${titleRow}:D${titleRow}`);
+        const titleCells = [
+          cellXml(0, titleRow, `${rawProj} — 工程查驗清冊（每頁 6 張）`, 1),
+          cellXml(1, titleRow, "", 1),
+          cellXml(2, titleRow, "", 1),
+          cellXml(3, titleRow, "", 1),
+          cellXml(4, titleRow, `第 ${pageIdx + 1} 頁 ／ 共 ${totalPages} 頁`, 2),
+        ];
+        rowXmlList.push(`<row r="${titleRow}" ht="28" customHeight="1">${titleCells.join("")}</row>`);
+
+        // 空列
+        const topGapRow = pageStartRow + 1;
+        rowHeights[topGapRow] = 8;
+        rowXmlList.push(`<row r="${topGapRow}" ht="8" customHeight="1">${cellXml(0, topGapRow, "", 0)}</row>`);
+
+        for (let rIdx = 0; rIdx < 3; rIdx++) {
+          const leftIt = slice[rIdx * 2] || null;
+          const rightIt = slice[rIdx * 2 + 1] || null;
+          if (!leftIt && !rightIt) continue;
+
+          const baseRow = pageStartRow + 2 + rIdx * 4;
+          const headRow = baseRow;
+          const photoRow = baseRow + 1;
+          const remarkRow = baseRow + 2;
+          const gapRow = baseRow + 3;
+
+          rowHeights[headRow] = 24;
+          rowHeights[photoRow] = 166;
+          rowHeights[remarkRow] = 44;
+          rowHeights[gapRow] = 10;
+
+          // 標頭列：左卡 A..B、右卡 D..E
+          const hCells = [];
+          if (leftIt) {
+            hCells.push(cellXml(0, headRow, `#${leftIt.index} ${leftIt.status}`, 3));
+            hCells.push(cellXml(1, headRow, leftIt.fileName, 4));
+          } else {
+            hCells.push(cellXml(0, headRow, "", 0), cellXml(1, headRow, "", 0));
+          }
+          hCells.push(cellXml(2, headRow, "", 0));
+          if (rightIt) {
+            hCells.push(cellXml(3, headRow, `#${rightIt.index} ${rightIt.status}`, 3));
+            hCells.push(cellXml(4, headRow, rightIt.fileName, 4));
+          } else {
+            hCells.push(cellXml(3, headRow, "", 0), cellXml(4, headRow, "", 0));
+          }
+          rowXmlList.push(`<row r="${headRow}" ht="24" customHeight="1">${hCells.join("")}</row>`);
+
+          // 照片列：合併 A..B 與 D..E，並建立圖片錨點
+          mergeCells.push(`A${photoRow}:B${photoRow}`);
+          mergeCells.push(`D${photoRow}:E${photoRow}`);
+          const pCells = [
+            cellXml(0, photoRow, "", 5),
+            cellXml(1, photoRow, "", 5),
+            cellXml(2, photoRow, "", 0),
+            cellXml(3, photoRow, "", 5),
+            cellXml(4, photoRow, "", 5),
+          ];
+          rowXmlList.push(`<row r="${photoRow}" ht="166" customHeight="1">${pCells.join("")}</row>`);
+
+          const fitToBox = (natW, natH, boxW, boxH) => {
+            const w = (natW && natH) ? natW : boxW;
+            const h = (natW && natH) ? natH : boxH;
+            const scale = Math.min((boxW - 10) / w, (boxH - 10) / h);
+            const drawW = Math.max(40, Math.round(w * scale));
+            const drawH = Math.max(40, Math.round(h * scale));
+            const padX = Math.max(4, Math.round((boxW - drawW) / 2));
+            const padY = Math.max(4, Math.round((boxH - drawH) / 2));
+            return { drawW, drawH, padX, padY };
+          };
+
+          if (leftIt) {
+            const box = fitToBox(leftIt.imgWidth, leftIt.imgHeight, photoBoxWidthPx, photoBoxHeightPx);
+            anchors.push({
+              mediaIndex: leftIt.mediaIndex,
+              name: `Photo_${leftIt.index}`,
+              fromCol: 0,
+              fromColOff: box.padX * emuPerPx,
+              fromRow: photoRow - 1,
+              fromRowOff: box.padY * emuPerPx,
+              cx: box.drawW * emuPerPx,
+              cy: box.drawH * emuPerPx,
+            });
+          }
+
+          if (rightIt) {
+            const box = fitToBox(rightIt.imgWidth, rightIt.imgHeight, photoBoxWidthPx, photoBoxHeightPx);
+            anchors.push({
+              mediaIndex: rightIt.mediaIndex,
+              name: `Photo_${rightIt.index}`,
+              fromCol: 3,
+              fromColOff: box.padX * emuPerPx,
+              fromRow: photoRow - 1,
+              fromRowOff: box.padY * emuPerPx,
+              cx: box.drawW * emuPerPx,
+              cy: box.drawH * emuPerPx,
+            });
+          }
+
+          // 備註列：合併 A..B 與 D..E，留白供填寫
+          mergeCells.push(`A${remarkRow}:B${remarkRow}`);
+          mergeCells.push(`D${remarkRow}:E${remarkRow}`);
+          const rCells = [
+            cellXml(0, remarkRow, "備註：", 6),
+            cellXml(1, remarkRow, "", 6),
+            cellXml(2, remarkRow, "", 0),
+            cellXml(3, remarkRow, "備註：", 6),
+            cellXml(4, remarkRow, "", 6),
+          ];
+          rowXmlList.push(`<row r="${remarkRow}" ht="44" customHeight="1">${rCells.join("")}</row>`);
+
+          // 卡片間隔列
+          rowXmlList.push(`<row r="${gapRow}" ht="10" customHeight="1">${cellXml(0, gapRow, "", 0)}</row>`);
+        }
+
+        const pageEndGapRow = pageStartRow + rowsPerPage - 1;
+        rowHeights[pageEndGapRow] = 12;
+        rowXmlList.push(`<row r="${pageEndGapRow}" ht="12" customHeight="1">${cellXml(0, pageEndGapRow, "", 0)}</row>`);
+      }
+
+      const colsXml = `<cols>` + colWidths.map((w, i) =>
+        `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`
+      ).join("") + `</cols>`;
+
+      const mergeXml = mergeCells.length > 0
+        ? `<mergeCells count="${mergeCells.length}">` + mergeCells.map((ref) => `<mergeCell ref="${ref}"/>`).join("") + `</mergeCells>`
+        : "";
+
+      const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+           xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheetViews>
+    <sheetView showGridLines="1" workbookViewId="0"/>
+  </sheetViews>
+  <sheetFormatPr defaultRowHeight="18"/>
+  ${colsXml}
+  <sheetData>${rowXmlList.join("")}</sheetData>
+  ${mergeXml}
+  <pageSetup paperSize="9" orientation="portrait" fitToPage="1" fitToWidth="1" fitToHeight="0"/>
+  <drawing r:id="rId1"/>
+</worksheet>`;
+
+      const sheetRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>
+</Relationships>`;
+
+      const drawingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+          xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+        anchors.map((anc, idx) => `
+  <xdr:oneCellAnchor>
+    <xdr:from>
+      <xdr:col>${anc.fromCol}</xdr:col>
+      <xdr:colOff>${anc.fromColOff}</xdr:colOff>
+      <xdr:row>${anc.fromRow}</xdr:row>
+      <xdr:rowOff>${anc.fromRowOff}</xdr:rowOff>
+    </xdr:from>
+    <xdr:ext cx="${anc.cx}" cy="${anc.cy}"/>
+    <xdr:pic>
+      <xdr:nvPicPr>
+        <xdr:cNvPr id="${idx + 2}" name="${xmlEscape(anc.name)}"/>
+        <xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr>
+      </xdr:nvPicPr>
+      <xdr:blipFill>
+        <a:blip r:embed="rId${idx + 1}"/>
+        <a:stretch><a:fillRect/></a:stretch>
+      </xdr:blipFill>
+      <xdr:spPr>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+      </xdr:spPr>
+    </xdr:pic>
+    <xdr:clientData/>
+  </xdr:oneCellAnchor>`).join("") + `
+</xdr:wsDr>`;
+
+      const drawingRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+        anchors.map((anc, idx) => `
+  <Relationship Id="rId${idx + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${anc.mediaIndex + 1}.jpg"/>`).join("") + `
+</Relationships>`;
+
+      const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="4">
+    <font><sz val="11"/><name val="Microsoft JhengHei"/><family val="2"/></font>
+    <font><b/><sz val="13"/><name val="Microsoft JhengHei"/><family val="2"/></font>
+    <font><sz val="10"/><color rgb="FF475569"/><name val="Microsoft JhengHei"/><family val="2"/></font>
+    <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/><family val="2"/></font>
+    <font><sz val="9"/><color rgb="FF334155"/><name val="Microsoft JhengHei"/><family val="2"/></font>
+    <font><b/><sz val="10"/><color rgb="FF0F172A"/><name val="Microsoft JhengHei"/><family val="2"/></font>
+  </fonts>
+  <fills count="4">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
+  </fills>
+  <borders count="3">
+    <border><left/><right/><top/><bottom/></border>
+    <border>
+      <left><style>thin</style><color rgb="FFCBD5E1"/></left>
+      <right><style>thin</style><color rgb="FFCBD5E1"/></right>
+      <top><style>thin</style><color rgb="FFCBD5E1"/></top>
+      <bottom><style>thin</style><color rgb="FFCBD5E1"/></bottom>
+    </border>
+    <border>
+      <left/><right/><top/>
+      <bottom><style>medium</style><color rgb="FFCBD5E1"/></bottom>
+    </border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="7">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
+  </cellXfs>
+</styleSheet>`;
+
+      const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="工程查驗清冊_每頁6張" sheetId="1" r:id="rId1"/>
+  </sheets>
+</workbook>`;
+
+      const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+      const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+      const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="jpg" ContentType="image/jpeg"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+  <Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>
+</Types>`;
+
+      const zipEntries = [
+        { path: "[Content_Types].xml", data: encoder.encode(contentTypesXml) },
+        { path: "_rels/.rels", data: encoder.encode(rootRelsXml) },
+        { path: "xl/workbook.xml", data: encoder.encode(workbookXml) },
+        { path: "xl/_rels/workbook.xml.rels", data: encoder.encode(workbookRelsXml) },
+        { path: "xl/styles.xml", data: encoder.encode(stylesXml) },
+        { path: "xl/worksheets/sheet1.xml", data: encoder.encode(sheetXml) },
+        { path: "xl/worksheets/_rels/sheet1.xml.rels", data: encoder.encode(sheetRelsXml) },
+        { path: "xl/drawings/drawing1.xml", data: encoder.encode(drawingXml) },
+        { path: "xl/drawings/_rels/drawing1.xml.rels", data: encoder.encode(drawingRelsXml) },
+      ];
+
+      items.forEach((it) => {
+        zipEntries.push({
+          path: `xl/media/image${it.mediaIndex + 1}.jpg`,
+          data: it.jpgBytes,
+        });
+      });
+
+      const rawZip = buildZipBlob(zipEntries);
+      return new Blob([rawZip], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+    }
+
     async function exportExcelSixPerPage() {
       if (isBusyExporting) return;
       const targets = getTargetPhotosForExport();
@@ -3317,18 +3682,23 @@
       }
 
       isBusyExporting = true;
-      camStatus.textContent = `正在產生 Excel 查驗清冊（每頁 6 張，共 ${targets.length} 張），請稍候...`;
+      camStatus.textContent = `正在產生 .xlsx 查驗清冊並內嵌照片（每頁 6 張，共 ${targets.length} 張），請稍候...`;
 
       try {
         const usedNames = new Set();
         const items = [];
         for (let i = 0; i < targets.length; i++) {
           const p = targets[i];
-          const dataUrl = await compositePhotoWithBoard(p, 0.86, 560);
+          const dataUrl = await compositePhotoWithBoard(p, 0.88, 900);
+          const jpgBytes = dataUrlToUint8Array(dataUrl);
+          const dims = getJpegDimensionsFromBytes(jpgBytes);
           const fileName = buildFormattedPhotoFilename(p.board, p.timeStr, i + 1, usedNames);
           items.push({
             index: i + 1,
-            dataUrl,
+            mediaIndex: i,
+            jpgBytes,
+            imgWidth: dims ? dims.width : 900,
+            imgHeight: dims ? dims.height : 675,
             fileName,
             timeStr: p.timeStr,
             status: getResolvedStatusText(p.board.status, p.board.statusOther),
@@ -3337,205 +3707,13 @@
         }
 
         const rawProj = String(targets[0].board.project || "").trim() || "工程查驗清冊";
-        const projectTitle = escapeHtmlText(rawProj);
-        const perPage = 6;
-        const totalPages = Math.ceil(items.length / perPage);
-
-        let sheetBlocksHtml = "";
-        for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
-          const slice = items.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
-          sheetBlocksHtml += `
-            <table class="page-table" cellspacing="0" cellpadding="0">
-              <colgroup>
-                <col style="width:110px;" />
-                <col style="width:230px;" />
-                <col style="width:16px;" />
-                <col style="width:110px;" />
-                <col style="width:230px;" />
-              </colgroup>
-              <tr>
-                <td colspan="4" class="sheet-title">${projectTitle} — 工程查驗清冊（每頁 6 張）</td>
-                <td class="sheet-page">第 ${pageIdx + 1} 頁 ／ 共 ${totalPages} 頁</td>
-              </tr>
-              <tr><td colspan="5" style="height:8px;border:none;"></td></tr>
-          `;
-
-          for (let rowIdx = 0; rowIdx < 3; rowIdx++) {
-            const leftIt = slice[rowIdx * 2] || null;
-            const rightIt = slice[rowIdx * 2 + 1] || null;
-            if (!leftIt && !rightIt) continue;
-
-            // 列 1：卡片標頭（深海藍編號＋檔名）
-            sheetBlocksHtml += `<tr>`;
-            if (leftIt) {
-              sheetBlocksHtml += `
-                <td class="card-badge">#${leftIt.index} ${escapeHtmlText(leftIt.status)}</td>
-                <td class="card-file">${escapeHtmlText(leftIt.fileName)}</td>
-              `;
-            } else {
-              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
-            }
-            sheetBlocksHtml += `<td class="gap-col"></td>`;
-            if (rightIt) {
-              sheetBlocksHtml += `
-                <td class="card-badge">#${rightIt.index} ${escapeHtmlText(rightIt.status)}</td>
-                <td class="card-file">${escapeHtmlText(rightIt.fileName)}</td>
-              `;
-            } else {
-              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
-            }
-            sheetBlocksHtml += `</tr>`;
-
-            // 列 2：照片儲存格
-            sheetBlocksHtml += `<tr style="height:210px;">`;
-            if (leftIt) {
-              sheetBlocksHtml += `
-                <td colspan="2" class="photo-cell">
-                  <img src="${leftIt.dataUrl}" width="332" height="202" alt="#${leftIt.index}" />
-                </td>
-              `;
-            } else {
-              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
-            }
-            sheetBlocksHtml += `<td class="gap-col"></td>`;
-            if (rightIt) {
-              sheetBlocksHtml += `
-                <td colspan="2" class="photo-cell">
-                  <img src="${rightIt.dataUrl}" width="332" height="202" alt="#${rightIt.index}" />
-                </td>
-              `;
-            } else {
-              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
-            }
-            sheetBlocksHtml += `</tr>`;
-
-            // 列 3：留白備註儲存格
-            sheetBlocksHtml += `<tr style="height:54px;">`;
-            if (leftIt) {
-              sheetBlocksHtml += `<td colspan="2" class="remark-cell">備註：</td>`;
-            } else {
-              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
-            }
-            sheetBlocksHtml += `<td class="gap-col"></td>`;
-            if (rightIt) {
-              sheetBlocksHtml += `<td colspan="2" class="remark-cell">備註：</td>`;
-            } else {
-              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
-            }
-            sheetBlocksHtml += `</tr>`;
-
-            if (rowIdx < 2) {
-              sheetBlocksHtml += `<tr><td colspan="5" style="height:10px;border:none;"></td></tr>`;
-            }
-          }
-
-          sheetBlocksHtml += `</table><br style="page-break-after:always;" />`;
-        }
-
-        const excelHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office"
-  xmlns:x="urn:schemas-microsoft-com:office:excel"
-  xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-  <meta charset="UTF-8" />
-  <!--[if gte mso 9]>
-  <xml>
-    <x:ExcelWorkbook>
-      <x:ExcelWorksheets>
-        <x:ExcelWorksheet>
-          <x:Name>工程查驗清冊_每頁6張</x:Name>
-          <x:WorksheetOptions>
-            <x:DisplayGridlines/>
-            <x:Print>
-              <x:ValidPrinterInfo/>
-              <x:PaperSizeIndex>9</x:PaperSizeIndex>
-            </x:Print>
-          </x:WorksheetOptions>
-        </x:ExcelWorksheet>
-      </x:ExcelWorksheets>
-    </x:ExcelWorkbook>
-  </xml>
-  <![endif]-->
-  <style>
-    body, table, td, th {
-      font-family: "Microsoft JhengHei", sans-serif;
-      color: #0f172a;
-    }
-    .page-table {
-      border-collapse: collapse;
-      width: 696px;
-      margin-bottom: 16px;
-    }
-    .sheet-title {
-      font-size: 14pt;
-      font-weight: bold;
-      color: #0f172a;
-      border-bottom: 2px solid #cbd5e1;
-      padding: 6px 4px;
-      text-align: left;
-    }
-    .sheet-page {
-      font-size: 10pt;
-      color: #475569;
-      border-bottom: 2px solid #cbd5e1;
-      padding: 6px 4px;
-      text-align: right;
-    }
-    .card-badge {
-      background: #1e3a8a;
-      color: #ffffff;
-      font-size: 9.5pt;
-      font-weight: bold;
-      text-align: center;
-      padding: 5px 6px;
-      border: 1px solid #cbd5e1;
-    }
-    .card-file {
-      background: #f8fafc;
-      color: #334155;
-      font-size: 9pt;
-      text-align: right;
-      padding: 5px 8px;
-      border: 1px solid #cbd5e1;
-    }
-    .photo-cell {
-      background: #f1f5f9;
-      text-align: center;
-      vertical-align: middle;
-      padding: 4px;
-      border-left: 1px solid #cbd5e1;
-      border-right: 1px solid #cbd5e1;
-    }
-    .remark-cell {
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 10pt;
-      font-weight: bold;
-      text-align: left;
-      vertical-align: top;
-      padding: 6px 8px;
-      border: 1px solid #cbd5e1;
-    }
-    .gap-col {
-      border: none;
-      background: #ffffff;
-    }
-    .empty-cell {
-      border: none;
-    }
-  </style>
-</head>
-<body>
-  ${sheetBlocksHtml}
-</body>
-</html>`;
-
-        const xlsBlob = new Blob(["\uFEFF" + excelHtml], { type: "application/vnd.ms-excel;charset=utf-8" });
+        const xlsxBlob = buildXlsxBlobFromSixPerPage(rawProj, items);
         const { dateTimePart } = parseCompactDateAndTime(nowTimeStr());
         const projPrefix = sanitizeFileSegment(rawProj, 20) || "工程查驗";
-        const xlsFilename = `${projPrefix}_工程查驗清冊_每頁6張_${dateTimePart}.xls`;
+        const xlsxFilename = `${projPrefix}_工程查驗清冊_每頁6張_${dateTimePart}.xlsx`;
 
-        triggerBlobDownload(xlsBlob, xlsFilename);
-        camStatus.textContent = `已匯出 Excel 查驗清冊「${xlsFilename}」（每頁 6 張 2×3 格子＋留白備註欄，雙擊可用 Excel 開啟）。`;
+        triggerBlobDownload(xlsxBlob, xlsxFilename);
+        camStatus.textContent = `已匯出「${xlsxFilename}」（標準 .xlsx 封包，內嵌照片，每頁 6 張 2×3 格子＋留白備註欄）。`;
       } catch (err) {
         camStatus.textContent = `Excel 查驗清冊匯出失敗：${err && err.message ? err.message : "請重試"}`;
       } finally {
