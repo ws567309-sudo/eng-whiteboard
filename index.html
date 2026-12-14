@@ -28,7 +28,7 @@
       border-radius: 8px;
       overflow: hidden;
       border: 2px solid #cbd5e1;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       cursor: pointer;
     }
 
@@ -48,15 +48,10 @@
     }
 
     .camera-stage.fullscreen-mode .board-bl {
-      left: 16px;
-      bottom: 16px;
-      max-width: calc((100vw - 32px) / 0.4);
+      left: 14px;
+      bottom: 84px;
+      max-width: calc((100vw - 28px) / 0.4);
       z-index: 10001;
-    }
-
-    .camera-stage.fullscreen-mode .stage-bottom-bar {
-      bottom: 24px;
-      z-index: 10002;
     }
 
     #liveVideo {
@@ -91,39 +86,77 @@
       pointer-events: none;
     }
 
-    /* 取景框底部控制區：縮放列 + 快門與關閉/全畫面按鈕 */
-    .stage-bottom-bar {
+    /* 取景框右上角精簡功能鍵（不遮擋左下小白板） */
+    .stage-top-actions {
       position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 14px;
-      z-index: 4;
+      top: 10px;
+      right: 10px;
+      z-index: 5;
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stage-top-actions.active {
+      display: flex;
+    }
+
+    .camera-stage.fullscreen-mode .stage-top-actions {
+      top: 14px;
+      right: 14px;
+      z-index: 10002;
+    }
+
+    /* 取景框底部中央純快門鍵（不放橫向文字按鈕避免擋住左側小白板） */
+    .stage-shutter-wrap {
+      position: absolute;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      z-index: 5;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stage-shutter-wrap.active {
+      display: flex;
+    }
+
+    .camera-stage.fullscreen-mode .stage-shutter-wrap {
+      bottom: 18px;
+      z-index: 10002;
+    }
+
+    /* 縮放倍率按鈕與滑桿列（一般模式在取景框下方，不吃相機畫面也不擋小白板） */
+    .zoom-bar {
       display: none;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
-      padding: 0 12px;
-      pointer-events: none;
-    }
-
-    .stage-bottom-bar.active {
-      display: flex;
-    }
-
-    /* 縮放倍率按鈕與滑桿列 */
-    .zoom-bar {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
       gap: 6px;
-      background: rgba(15, 23, 42, 0.62);
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      border-radius: 14px;
-      padding: 6px 10px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+
+    .zoom-bar.active {
+      display: flex;
+    }
+
+    .camera-stage.fullscreen-mode ~ .zoom-bar.active {
+      position: fixed;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw, 420px);
+      z-index: 10002;
+      background: rgba(15, 23, 42, 0.72);
+      border-color: rgba(255, 255, 255, 0.35);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
-      pointer-events: auto;
-      max-width: 92%;
+      margin-bottom: 0;
     }
 
     .zoom-presets {
@@ -139,15 +172,27 @@
       height: 28px;
       padding: 0 8px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.55);
-      background: rgba(15, 23, 42, 0.65);
-      color: #ffffff;
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      color: #0f172a;
       font-size: 12px;
       font-weight: bold;
       line-height: 1;
     }
 
     .zoom-chip.active {
+      background: #1e3a8a;
+      border-color: #1e3a8a;
+      color: #ffffff;
+    }
+
+    .camera-stage.fullscreen-mode ~ .zoom-bar .zoom-chip {
+      background: rgba(15, 23, 42, 0.65);
+      border-color: rgba(255, 255, 255, 0.55);
+      color: #ffffff;
+    }
+
+    .camera-stage.fullscreen-mode ~ .zoom-bar .zoom-chip.active {
       background: #facc15;
       border-color: #facc15;
       color: #0f172a;
@@ -157,7 +202,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      width: 210px;
+      width: 220px;
       max-width: 100%;
     }
 
@@ -166,25 +211,25 @@
       padding: 0;
       margin: 0;
       height: 20px;
-      accent-color: #facc15;
+      accent-color: #1e3a8a;
       cursor: pointer;
     }
 
+    .camera-stage.fullscreen-mode ~ .zoom-bar .zoom-slider-row input[type="range"] {
+      accent-color: #facc15;
+    }
+
     .zoom-readout {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: bold;
-      color: #facc15;
-      min-width: 36px;
+      color: #1e3a8a;
+      min-width: 38px;
       text-align: right;
       white-space: nowrap;
     }
 
-    .stage-controls {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      pointer-events: auto;
+    .camera-stage.fullscreen-mode ~ .zoom-bar .zoom-readout {
+      color: #facc15;
     }
 
     .shutter-circle-btn {
@@ -210,7 +255,7 @@
     }
 
     .stage-pill-btn {
-      padding: 7px 12px;
+      padding: 6px 12px;
       font-size: 12px;
       font-weight: bold;
       border-radius: 999px;
@@ -705,27 +750,31 @@
         </div>
       </div>
 
-      <div class="stage-bottom-bar" id="stageBottomBar">
-        <div class="zoom-bar" id="zoomBar">
-          <div class="zoom-presets" id="zoomPresets">
-            <button type="button" class="zoom-chip active" data-zoom="1">1x</button>
-            <button type="button" class="zoom-chip" data-zoom="1.5">1.5x</button>
-            <button type="button" class="zoom-chip" data-zoom="2">2x</button>
-            <button type="button" class="zoom-chip" data-zoom="3">3x</button>
-          </div>
-          <div class="zoom-slider-row">
-            <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1" aria-label="縮放倍率" />
-            <span class="zoom-readout" id="zoomReadout">1.0x</span>
-          </div>
-        </div>
+      <!-- 右上角精簡控制鍵（不擋左下小白板） -->
+      <div class="stage-top-actions" id="stageTopActions">
+        <button type="button" class="stage-pill-btn" id="btnToggleFullscreen">全畫面</button>
+        <button type="button" class="stage-pill-btn" id="btnStopCamera">關閉鏡頭</button>
+      </div>
 
-        <div class="stage-controls" id="stageControls">
-          <button type="button" class="stage-pill-btn" id="btnStopCamera">關閉鏡頭</button>
-          <button type="button" class="shutter-circle-btn" id="btnSnapPhoto" aria-label="拍照快門" title="拍照快門">
-            <span class="shutter-inner-dot"></span>
-          </button>
-          <button type="button" class="stage-pill-btn" id="btnToggleFullscreen">全畫面</button>
-        </div>
+      <!-- 底部中央純快門鍵 -->
+      <div class="stage-shutter-wrap" id="stageShutterWrap">
+        <button type="button" class="shutter-circle-btn" id="btnSnapPhoto" aria-label="拍照快門" title="拍照快門">
+          <span class="shutter-inner-dot"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 縮放控制列（放在取景框正下方，不吃相機畫面也不擋小白板） -->
+    <div class="zoom-bar" id="zoomBar">
+      <div class="zoom-presets" id="zoomPresets">
+        <button type="button" class="zoom-chip active" data-zoom="1">1x</button>
+        <button type="button" class="zoom-chip" data-zoom="1.5">1.5x</button>
+        <button type="button" class="zoom-chip" data-zoom="2">2x</button>
+        <button type="button" class="zoom-chip" data-zoom="3">3x</button>
+      </div>
+      <div class="zoom-slider-row">
+        <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1" aria-label="縮放倍率" />
+        <span class="zoom-readout" id="zoomReadout">1.0x</span>
       </div>
     </div>
 
@@ -896,7 +945,8 @@
 
     const boardPreview = document.getElementById("boardPreview");
     const btnStartCamera = document.getElementById("btnStartCamera");
-    const stageBottomBar = document.getElementById("stageBottomBar");
+    const stageTopActions = document.getElementById("stageTopActions");
+    const stageShutterWrap = document.getElementById("stageShutterWrap");
     const zoomBar = document.getElementById("zoomBar");
     const zoomPresets = document.getElementById("zoomPresets");
     const zoomSlider = document.getElementById("zoomSlider");
@@ -1014,7 +1064,6 @@
       zoomSlider.step = String(zoomStep);
       zoomSlider.value = String(currentZoom);
 
-      // 依可用範圍動態生成倍率按鈕
       const candidates = [zoomMin < 0.9 ? Number(zoomMin.toFixed(1)) : null, 1, 1.5, 2, 3, zoomMax >= 4 ? 4 : null]
         .filter((v, idx, arr) => v !== null && v >= zoomMin && v <= zoomMax && arr.indexOf(v) === idx);
 
@@ -1053,12 +1102,10 @@
           liveVideo.style.transform = "scale(1)";
           return;
         } catch (_) {
-          // 若部分裝置 applyConstraints 失敗，改以數位裁切縮放作為備援
           hardwareZoomSupported = false;
         }
       }
 
-      // 數位預覽放大備援（不影響左下角小白板）
       liveVideo.style.transform = `scale(${clamped})`;
     }
 
@@ -1300,15 +1347,29 @@
       try {
         stopLiveCamera(false);
         pEls.time.value = nowTimeStr();
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
-          audio: false,
-        });
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: "environment" },
+              width: { ideal: 1920 },
+              height: { ideal: 2560 },
+            },
+            audio: false,
+          });
+        } catch (_) {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } },
+            audio: false,
+          });
+        }
         cameraStream = stream;
         liveVideo.srcObject = stream;
         isCameraLive = true;
         configureZoomControlsForStream(stream);
-        stageBottomBar.classList.add("active");
+        stageTopActions.classList.add("active");
+        stageShutterWrap.classList.add("active");
+        zoomBar.classList.add("active");
         syncFullscreenButtonLabel();
         refreshPreviewBoard();
         camStatus.textContent = hardwareZoomSupported
@@ -1316,7 +1377,9 @@
           : "已開啟鏡頭即時預覽，可直接點倍率按鈕或拖動滑桿放大縮小。";
       } catch (err) {
         isCameraLive = false;
-        stageBottomBar.classList.remove("active");
+        stageTopActions.classList.remove("active");
+        stageShutterWrap.classList.remove("active");
+        zoomBar.classList.remove("active");
         await exitFullscreenPhotoMode();
         refreshPreviewBoard();
         camStatus.textContent = `無法開啟鏡頭：${err && err.message ? err.message : "請確認已允許相機權限或使用 HTTPS"}`;
@@ -1332,7 +1395,9 @@
       liveVideo.style.transform = "scale(1)";
       isCameraLive = false;
       currentZoom = 1;
-      stageBottomBar.classList.remove("active");
+      stageTopActions.classList.remove("active");
+      stageShutterWrap.classList.remove("active");
+      zoomBar.classList.remove("active");
       if (isStageFullscreenActive()) {
         exitFullscreenPhotoMode();
       }
@@ -1355,8 +1420,9 @@
       saveCanvas.width = w;
       saveCanvas.height = h;
       const ctx = saveCanvas.getContext("2d");
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
 
-      // 若目前使用數位縮放備援（非硬體 zoom），依當前倍率裁切中央區域輸出
       if (!hardwareZoomSupported && currentZoom > 1.001) {
         const sw = w / currentZoom;
         const sh = h / currentZoom;
@@ -1367,7 +1433,7 @@
         ctx.drawImage(liveVideo, 0, 0, w, h);
       }
 
-      const dataUrl = saveCanvas.toDataURL("image/jpeg", 0.92);
+      const dataUrl = saveCanvas.toDataURL("image/jpeg", 0.98);
 
       const snapshotBoard = {
         project: pEls.project.value,
@@ -1596,6 +1662,29 @@
       updateSelectedCount();
     }
 
+    function wrapTextLines(ctx, text, maxWidth) {
+      const rawLines = String(text || "").split(/\r?\n/);
+      const result = [];
+      rawLines.forEach((raw) => {
+        if (!raw) {
+          result.push("");
+          return;
+        }
+        let line = "";
+        for (const ch of raw) {
+          const test = line + ch;
+          if (ctx.measureText(test).width > maxWidth && line.length > 0) {
+            result.push(line);
+            line = ch;
+          } else {
+            line = test;
+          }
+        }
+        if (line) result.push(line);
+      });
+      return result.length > 0 ? result : [""];
+    }
+
     function buildMergedDataUrlFromPhoto(photoObj) {
       return new Promise((resolve) => {
         const img = new Image();
@@ -1605,27 +1694,69 @@
           saveCanvas.width = w;
           saveCanvas.height = h;
           const ctx = saveCanvas.getContext("2d");
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
           ctx.drawImage(img, 0, 0, w, h);
 
           const b = photoObj.board;
-          const bw = Math.round(w * 0.30);
-          const lw = Math.round(bw * 0.23);
-          const pad = Math.round(w * 0.022);
-          const baseRowH = Math.round(bw / 9.5);
-          const itemRowH = Math.round(baseRowH * 1.65);
+          const statusText = getResolvedStatusText(b.status, b.statusOther);
+
+          const shortSide = Math.min(w, h);
+          let fontPx = Math.max(12, Math.round(shortSide * 0.0175));
+          const pad = Math.max(10, Math.round(shortSide * 0.02));
+          const maxAllowedBoardW = Math.round(w * 0.62);
+
+          ctx.font = `700 ${fontPx}px "Microsoft JhengHei", sans-serif`;
+          const cellPadX = Math.max(6, Math.round(fontPx * 0.52));
+          let labelColW = Math.ceil(ctx.measureText("承攬廠商").width + cellPadX * 2);
+          let timeValW = Math.ceil(ctx.measureText(String(photoObj.timeStr || "")).width + cellPadX * 2);
+
+          if (labelColW + timeValW > maxAllowedBoardW) {
+            const ratio = maxAllowedBoardW / (labelColW + timeValW);
+            fontPx = Math.max(9, Math.floor(fontPx * ratio));
+            ctx.font = `700 ${fontPx}px "Microsoft JhengHei", sans-serif`;
+            labelColW = Math.ceil(ctx.measureText("承攬廠商").width + cellPadX * 2);
+            timeValW = Math.ceil(ctx.measureText(String(photoObj.timeStr || "")).width + cellPadX * 2);
+          }
+
+          const midLabelW = Math.ceil(ctx.measureText("會驗人員").width + cellPadX * 2);
+          const inspW = Math.ceil(ctx.measureText(String(b.inspector || "")).width + cellPadX * 2);
+          const witW = Math.ceil(ctx.measureText(String(b.witness || "")).width + cellPadX * 2);
+          const minPersonRightW = midLabelW + Math.max(inspW, witW, Math.round(fontPx * 3)) * 2;
+
+          const maxRightColW = maxAllowedBoardW - labelColW;
+          const singleTextCandidates = [b.project, b.builder, b.contractor, b.location, statusText];
+          let maxSingleW = 0;
+          singleTextCandidates.forEach((txt) => {
+            const tw = Math.ceil(ctx.measureText(String(txt || "")).width + cellPadX * 2);
+            if (tw > maxSingleW) maxSingleW = tw;
+          });
+
+          const rightColW = Math.min(
+            maxRightColW,
+            Math.max(timeValW, minPersonRightW, Math.min(maxSingleW, maxRightColW))
+          );
+          const bw = labelColW + rightColW;
+
+          const baseRowH = Math.round(fontPx * 1.85);
+          const lineStep = Math.round(fontPx * 1.3);
+          const usableSingleW = Math.max(20, rightColW - cellPadX * 2);
+
+          const itemLines = wrapTextLines(ctx, b.item, usableSingleW);
+          const itemRowH = Math.max(Math.round(baseRowH * 1.65), itemLines.length * lineStep + Math.round(fontPx * 0.7));
 
           const rows = [
             { type: "single", label: "工程名稱", val: b.project },
             { type: "single", label: "營造廠", val: b.builder },
             { type: "single", label: "承攬廠商", val: b.contractor },
-            { type: "single", label: "查驗項目", val: b.item, isItem: true },
+            { type: "item", label: "查驗項目", lines: itemLines, customH: itemRowH },
             { type: "single", label: "查驗位置", val: b.location },
             { type: "person", label: "查驗人員", inspector: b.inspector, mid: "會驗人員", witness: b.witness },
             { type: "single", label: "查驗時間", val: photoObj.timeStr },
-            { type: "single", label: "查驗現況", val: getResolvedStatusText(b.status, b.statusOther) },
+            { type: "single", label: "查驗現況", val: statusText },
           ];
 
-          const totalH = rows.reduce((sum, r) => sum + (r.isItem ? itemRowH : baseRowH), 0);
+          const totalH = rows.reduce((sum, r) => sum + (r.customH || baseRowH), 0);
           const bx = pad;
           const by = h - totalH - pad;
 
@@ -1633,54 +1764,86 @@
           ctx.fillRect(bx, by, bw, totalH);
 
           ctx.strokeStyle = "#1e3a8a";
-          ctx.lineWidth = Math.max(1.5, Math.round(bw / 130));
-          ctx.strokeRect(bx, by, bw, totalH);
+          const lineW = Math.max(2, Math.round(fontPx / 7));
+          ctx.lineWidth = lineW;
+          ctx.strokeRect(bx + 0.5, by + 0.5, bw, totalH);
 
-          const fontPx = Math.max(11, Math.round(baseRowH * 0.48));
-          ctx.font = `bold ${fontPx}px "Microsoft JhengHei", sans-serif`;
           ctx.textBaseline = "middle";
-
-          const textPadX = Math.max(5, Math.round(bw * 0.02));
           let curY = by;
 
-          rows.forEach((r) => {
-            const rh = r.isItem ? itemRowH : baseRowH;
+          rows.forEach((r, rIdx) => {
+            const rh = r.customH || baseRowH;
+
+            if (rIdx > 0) {
+              ctx.beginPath();
+              ctx.moveTo(bx, Math.round(curY) + 0.5);
+              ctx.lineTo(bx + bw, Math.round(curY) + 0.5);
+              ctx.stroke();
+            }
 
             ctx.beginPath();
-            ctx.moveTo(bx, curY);
-            ctx.lineTo(bx + bw, curY);
-            ctx.moveTo(bx + lw, curY);
-            ctx.lineTo(bx + lw, curY + rh);
+            ctx.moveTo(Math.round(bx + labelColW) + 0.5, curY);
+            ctx.lineTo(Math.round(bx + labelColW) + 0.5, curY + rh);
             ctx.stroke();
 
+            ctx.font = `700 ${fontPx}px "Microsoft JhengHei", sans-serif`;
             ctx.fillStyle = "#0f172a";
-            ctx.fillText(r.label, bx + textPadX, curY + rh / 2 + 1);
+            ctx.textAlign = "center";
+            ctx.fillText(r.label, bx + labelColW / 2, curY + rh / 2);
+
+            ctx.textAlign = "left";
+            ctx.font = `600 ${fontPx}px "Microsoft JhengHei", sans-serif`;
 
             if (r.type === "person") {
-              const rightAreaW = bw - lw;
-              const midW = Math.round(bw * 0.23);
-              const halfW = Math.round((rightAreaW - midW) / 2);
-              const midX = bx + lw + halfW;
-              const witnessX = midX + midW;
+              const halfW = Math.floor((rightColW - midLabelW) / 2);
+              const midX = bx + labelColW + halfW;
+              const witnessX = midX + midLabelW;
 
               ctx.beginPath();
-              ctx.moveTo(midX, curY);
-              ctx.lineTo(midX, curY + rh);
-              ctx.moveTo(witnessX, curY);
-              ctx.lineTo(witnessX, curY + rh);
+              ctx.moveTo(Math.round(midX) + 0.5, curY);
+              ctx.lineTo(Math.round(midX) + 0.5, curY + rh);
+              ctx.moveTo(Math.round(witnessX) + 0.5, curY);
+              ctx.lineTo(Math.round(witnessX) + 0.5, curY + rh);
               ctx.stroke();
 
-              ctx.fillText(String(r.inspector || ""), bx + lw + textPadX, curY + rh / 2 + 1);
-              ctx.fillText(r.mid, midX + textPadX, curY + rh / 2 + 1);
-              ctx.fillText(String(r.witness || ""), witnessX + textPadX, curY + rh / 2 + 1);
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(bx + labelColW + 1, curY + 1, halfW - 2, rh - 2);
+              ctx.clip();
+              ctx.fillText(String(r.inspector || ""), bx + labelColW + cellPadX, curY + rh / 2);
+              ctx.restore();
+
+              ctx.font = `700 ${fontPx}px "Microsoft JhengHei", sans-serif`;
+              ctx.textAlign = "center";
+              ctx.fillText(r.mid, midX + midLabelW / 2, curY + rh / 2);
+
+              ctx.font = `600 ${fontPx}px "Microsoft JhengHei", sans-serif`;
+              ctx.textAlign = "left";
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(witnessX + 1, curY + 1, bw - (witnessX - bx) - 2, rh - 2);
+              ctx.clip();
+              ctx.fillText(String(r.witness || ""), witnessX + cellPadX, curY + rh / 2);
+              ctx.restore();
+            } else if (r.type === "item") {
+              const blockH = r.lines.length * lineStep;
+              const startY = curY + (rh - blockH) / 2 + lineStep / 2;
+              r.lines.forEach((lineTxt, lIdx) => {
+                ctx.fillText(lineTxt, bx + labelColW + cellPadX, startY + lIdx * lineStep);
+              });
             } else {
-              ctx.fillText(String(r.val || ""), bx + lw + textPadX, curY + rh / 2 + 1);
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(bx + labelColW + 1, curY + 1, rightColW - 2, rh - 2);
+              ctx.clip();
+              ctx.fillText(String(r.val || ""), bx + labelColW + cellPadX, curY + rh / 2);
+              ctx.restore();
             }
 
             curY += rh;
           });
 
-          resolve(saveCanvas.toDataURL("image/jpeg", 0.92));
+          resolve(saveCanvas.toDataURL("image/jpeg", 0.98));
         };
         img.src = photoObj.src;
       });
