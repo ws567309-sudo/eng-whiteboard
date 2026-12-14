@@ -158,7 +158,7 @@
       z-index: 10002;
     }
 
-    /* 取景框底部中央純快門鍵（不放橫向文字按鈕避免擋住左側小白板） */
+    /* 取景框底部中央純快門鍵 */
     .stage-shutter-wrap {
       position: absolute;
       left: 50%;
@@ -179,7 +179,7 @@
       z-index: 10002;
     }
 
-    /* 縮放倍率按鈕與滑桿列（一般模式在取景框下方，不吃相機畫面也不擋小白板） */
+    /* 縮放倍率按鈕與滑桿列 */
     .zoom-bar {
       display: none;
       flex-direction: column;
@@ -337,7 +337,6 @@
       pointer-events: none;
     }
 
-    /* 外框寬度由內容（查驗時間）決定，不撐滿也不超過畫面 */
     .board {
       display: inline-grid;
       grid-template-columns: 76px minmax(0, 1fr);
@@ -930,7 +929,7 @@
       </div>
     </div>
 
-    <!-- 縮放控制列（放在取景框正下方，不吃相機畫面也不擋小白板） -->
+    <!-- 縮放控制列 -->
     <div class="zoom-bar" id="zoomBar">
       <div class="zoom-presets" id="zoomPresets">
         <button type="button" class="zoom-chip active" data-zoom="1">1x</button>
@@ -973,11 +972,11 @@
         </button>
         <button type="button" class="export-opt-btn" id="btnExportPrintReport">
           <strong>A4 工程查驗照片表（可列印／存 PDF）</strong>
-          <span>自動排版每頁 6 張照片＋查驗欄位表格，支援系統列印或存為 PDF</span>
+          <span>每頁 6 張（2 欄 × 3 列）滿框照片＋下方留白「備註：」欄位，可直接輸入或手寫</span>
         </button>
-        <button type="button" class="export-opt-btn" id="btnExportCsvOnly">
-          <strong>匯出查驗清冊每頁6張（CSV 表格）</strong>
-          <span>匯出含拍攝時間、工程欄位與對應照片檔名的清冊（每頁6筆排版，Excel 可直接開啟）</span>
+        <button type="button" class="export-opt-btn" id="btnExportExcelSheet">
+          <strong>匯出查驗清冊每頁 6 張（Excel 表格）</strong>
+          <span>雙擊用 Excel 開啟，採相同 2 欄 × 3 列照片＋留白「備註：」儲存格排版</span>
         </button>
       </div>
       <div class="export-hint">
@@ -1003,7 +1002,7 @@
       <button type="button" class="tab-btn" data-tab="editTab" id="tabBtnEdit">編輯照片</button>
     </div>
 
-    <!-- 分頁 1：拍照用輸入欄位（不選任何照片時，單純給拍照用，不修改已拍照片） -->
+    <!-- 分頁 1：拍照用輸入欄位 -->
     <div id="photoTab">
       <div class="preset-box">
         <span class="preset-label">專案白板樣本（以「工程名稱」儲存與載入）</span>
@@ -1180,7 +1179,7 @@
     const btnExportZipLocation = document.getElementById("btnExportZipLocation");
     const btnExportZipStatus = document.getElementById("btnExportZipStatus");
     const btnExportPrintReport = document.getElementById("btnExportPrintReport");
-    const btnExportCsvOnly = document.getElementById("btnExportCsvOnly");
+    const btnExportExcelSheet = document.getElementById("btnExportExcelSheet");
     const btnClearList = document.getElementById("btnClearList");
     const galleryInput = document.getElementById("galleryInput");
     const cameraStage = document.getElementById("cameraStage");
@@ -1597,7 +1596,7 @@
     }
 
     function buildCsvBytes(records, pageSize = 6) {
-      const headers = ["序號", "每頁6筆頁次", "頁內編號", "分類資料夾", "照片檔名", "工程名稱", "營造廠", "承攬廠商", "查驗項目", "查驗位置", "查驗人員", "會驗人員", "查驗時間", "查驗現況"];
+      const headers = ["序號", "每頁6筆頁次", "頁內編號", "分類資料夾", "照片檔名", "工程名稱", "營造廠", "承攬廠商", "查驗項目", "查驗位置", "查驗人員", "會驗人員", "查驗時間", "查驗現況", "備註"];
       const lines = [headers.map(escapeCsvCell).join(",")];
       records.forEach((r, idx) => {
         const pageNo = Math.floor(idx / pageSize) + 1;
@@ -1617,6 +1616,7 @@
           r.board.witness,
           r.timeStr,
           getResolvedStatusText(r.board.status, r.board.statusOther),
+          "",
         ];
         lines.push(row.map(escapeCsvCell).join(","));
       });
@@ -2507,73 +2507,31 @@
       eEls.inspector.value = item.board.inspector;
       eEls.witness.value = item.board.witness;
       eEls.time.value = item.timeStr;
-      eEls.status.value = item.board.status || "施工前";
+      eEls.status.value = item.board.status;
       eEls.statusOther.value = item.board.statusOther || "";
       eEls.bgMode.value = item.board.bgMode || "semi";
       syncOtherInputVisibility(eEls.status, eEls.statusOther);
       isSyncingEdit = false;
     }
 
-    function openEditForPhoto(id, autoSwitchToEditTab = true) {
-      const idx = photos.findIndex((p) => p.id === id);
-      if (idx === -1) return;
-      stopLiveCamera(false);
-      const item = photos[idx];
-      editingId = item.id;
-      previewId = item.id;
-
-      refreshEditTabState();
-      refreshPreviewBoard();
-      highlightThumbCards();
-      schedulePersistPhotosToIDB(false);
-
-      if (autoSwitchToEditTab) {
-        switchTab("editTab");
-      }
-    }
-
-    function highlightThumbCards() {
-      galleryGrid.querySelectorAll(".thumb-card").forEach((card) => {
-        const cid = card.dataset.id;
-        card.classList.toggle("active", cid === editingId);
-        const tag = card.querySelector(".thumb-edit-tag");
-        if (tag) {
-          tag.style.display = cid === editingId ? "block" : "none";
-        }
-      });
-    }
-
-    function onEditFieldChange() {
-      syncOtherInputVisibility(eEls.status, eEls.statusOther);
+    function syncEditFormToSelectedPhoto() {
       if (isSyncingEdit || !editingId) return;
+      const item = photos.find((p) => p.id === editingId);
+      if (!item) return;
 
-      const idx = photos.findIndex((p) => p.id === editingId);
-      if (idx === -1) return;
-      const item = photos[idx];
+      item.board.project = eEls.project.value;
+      item.board.builder = eEls.builder.value;
+      item.board.contractor = eEls.contractor.value;
+      item.board.item = eEls.item.value;
+      item.board.location = eEls.location.value;
+      item.board.inspector = eEls.inspector.value;
+      item.board.witness = eEls.witness.value;
+      item.board.status = eEls.status.value;
+      item.board.statusOther = eEls.statusOther.value;
+      item.board.bgMode = eEls.bgMode.value;
 
-      item.board = {
-        project: eEls.project.value,
-        builder: eEls.builder.value,
-        contractor: eEls.contractor.value,
-        item: eEls.item.value,
-        location: eEls.location.value,
-        inspector: eEls.inspector.value,
-        witness: eEls.witness.value,
-        status: eEls.status.value,
-        statusOther: eEls.statusOther.value,
-        bgMode: eEls.bgMode.value,
-      };
-
-      const card = galleryGrid.querySelector(`.thumb-card[data-id="${item.id}"]`);
-      if (card) {
-        const t = card.querySelector(".thumb-time");
-        if (t) {
-          t.textContent = `#${idx + 1} ${item.board.location || item.timeStr}`;
-        }
-      }
-
-      if (previewId === item.id) {
-        refreshPreviewBoard();
+      if (previewId === item.id && !isCameraLive) {
+        renderBoard(getPhotoBoardData(item));
       }
       schedulePersistPhotosToIDB(false);
     }
@@ -2581,31 +2539,29 @@
     function deletePhotoById(id) {
       const idx = photos.findIndex((p) => p.id === id);
       if (idx === -1) return;
+
       photos.splice(idx, 1);
 
       if (editingId === id) {
         editingId = null;
-      }
-
-      if (photos.length === 0) {
-        previewId = null;
-        renderGallery();
-        refreshEditTabState();
-        schedulePersistPhotosToIDB(true);
-        camStatus.textContent = "已刪除照片，目前清單已空。";
-        return;
+        switchTab("photoTab");
       }
 
       if (previewId === id) {
-        const nextItem = photos[Math.min(idx, photos.length - 1)];
-        previewId = nextItem.id;
+        if (photos.length > 0) {
+          const nextIdx = Math.min(idx, photos.length - 1);
+          previewId = photos[nextIdx].id;
+        } else {
+          previewId = null;
+        }
       }
 
       renderGallery();
-      refreshEditTabState();
       refreshPreviewBoard();
       schedulePersistPhotosToIDB(true);
-      camStatus.textContent = `已刪除 1 張照片（剩餘 ${photos.length} 張）。`;
+      camStatus.textContent = photos.length > 0
+        ? `已刪除該張照片，目前清單剩餘 ${photos.length} 張。`
+        : "已刪除該張照片，目前清單已清空。";
     }
 
     function renderGallery() {
@@ -2613,7 +2569,7 @@
         gallerySection.style.display = "none";
         galleryGrid.innerHTML = "";
         updateSelectedCount();
-        refreshPreviewBoard();
+        refreshEditTabState();
         return;
       }
 
@@ -2622,660 +2578,73 @@
 
       photos.forEach((p, idx) => {
         const card = document.createElement("div");
-        card.className =
-          "thumb-card" +
-          (p.selected ? " selected" : "") +
-          (p.id === editingId ? " active" : "");
-        card.dataset.id = p.id;
+        card.className = "thumb-card" + (p.id === editingId ? " active" : "") + (p.selected ? " selected" : "");
 
         const img = document.createElement("img");
         img.src = p.src;
-        img.alt = `照片 ${idx + 1}`;
+        img.alt = `第 ${idx + 1} 張照片`;
 
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "thumb-del";
         delBtn.textContent = "×";
         delBtn.title = "刪除此張照片";
-
-        const check = document.createElement("div");
-        check.className = "thumb-check";
-        check.textContent = p.selected ? "✓" : "";
-
-        const editTag = document.createElement("div");
-        editTag.className = "thumb-edit-tag";
-        editTag.textContent = "編輯中";
-        editTag.style.display = p.id === editingId ? "block" : "none";
-
-        const timeTag = document.createElement("div");
-        timeTag.className = "thumb-time";
-        timeTag.textContent = `#${idx + 1} ${p.board.location || p.timeStr}`;
-
-        card.addEventListener("click", () => {
-          openEditForPhoto(p.id, true);
-        });
-
         delBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           deletePhotoById(p.id);
         });
 
+        const check = document.createElement("div");
+        check.className = "thumb-check";
+        check.textContent = p.selected ? "✓" : "";
+        check.title = "勾選／取消勾選存檔";
         check.addEventListener("click", (ev) => {
           ev.stopPropagation();
           p.selected = !p.selected;
-          card.classList.toggle("selected", p.selected);
-          check.textContent = p.selected ? "✓" : "";
-          updateSelectedCount();
+          renderGallery();
           schedulePersistPhotosToIDB(false);
         });
 
         card.appendChild(img);
         card.appendChild(delBtn);
         card.appendChild(check);
-        card.appendChild(editTag);
-        card.appendChild(timeTag);
+
+        if (p.id === editingId) {
+          const editTag = document.createElement("div");
+          editTag.className = "thumb-edit-tag";
+          editTag.textContent = "編輯中";
+          card.appendChild(editTag);
+        }
+
+        const timeLabel = document.createElement("div");
+        timeLabel.className = "thumb-time";
+        timeLabel.textContent = `#${idx + 1} ${getResolvedStatusText(p.board.status, p.board.statusOther)}`;
+        card.appendChild(timeLabel);
+
+        card.addEventListener("click", () => {
+          if (isCameraLive) {
+            stopLiveCamera(false);
+          }
+          previewId = p.id;
+          editingId = p.id;
+          switchTab("editTab");
+          refreshPreviewBoard();
+          renderGallery();
+          schedulePersistPhotosToIDB(false);
+        });
+
         galleryGrid.appendChild(card);
       });
 
       updateSelectedCount();
+      refreshEditTabState();
     }
 
-    function wrapTextLines(ctx, text, maxWidth) {
-      const rawLines = String(text || "").split(/\r?\n/);
-      const result = [];
-      rawLines.forEach((raw) => {
-        if (!raw) {
-          result.push("");
-          return;
-        }
-        let line = "";
-        for (const ch of raw) {
-          const test = line + ch;
-          if (ctx.measureText(test).width > maxWidth && line.length > 0) {
-            result.push(line);
-            line = ch;
-          } else {
-            line = test;
-          }
-        }
-        if (line) result.push(line);
-      });
-      return result.length > 0 ? result : [""];
-    }
-
-    function buildMergedDataUrlFromPhoto(photoObj) {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-          const w = img.naturalWidth;
-          const h = img.naturalHeight;
-          saveCanvas.width = w;
-          saveCanvas.height = h;
-          const ctx = saveCanvas.getContext("2d");
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = "high";
-          ctx.drawImage(img, 0, 0, w, h);
-
-          const b = photoObj.board;
-          const statusText = getResolvedStatusText(b.status, b.statusOther);
-
-          const shortSide = Math.min(w, h);
-          let fontPx = Math.max(12, Math.round(shortSide * 0.0175));
-          const pad = Math.max(10, Math.round(shortSide * 0.02));
-          const maxAllowedBoardW = Math.round(w * 0.62);
-
-          ctx.font = `700 ${fontPx}px "Microsoft JhengHei", sans-serif`;
-          const cellPadX = Math.max(6, Math.round(fontPx * 0.52));
-          let labelColW = Math.ceil(ctx.measureText("承攬廠商").width + cellPadX * 2);
-          let timeValW = Math.ceil(ctx.measureText(String(photoObj.timeStr || "")).width + cellPadX * 2);
-
-          if (labelColW + timeValW > maxAllowedBoardW) {
-            const ratio = maxAllowedBoardW / (labelColW + timeValW);
-            fontPx = Math.max(9, Math.floor(fontPx * ratio));
-            ctx.font = `700 ${fontPx}px "Microsoft JhengHei", sans-serif`;
-            labelColW = Math.ceil(ctx.measureText("承攬廠商").width + cellPadX * 2);
-            timeValW = Math.ceil(ctx.measureText(String(photoObj.timeStr || "")).width + cellPadX * 2);
-          }
-
-          const midLabelW = Math.ceil(ctx.measureText("會驗人員").width + cellPadX * 2);
-          const inspW = Math.ceil(ctx.measureText(String(b.inspector || "")).width + cellPadX * 2);
-          const witW = Math.ceil(ctx.measureText(String(b.witness || "")).width + cellPadX * 2);
-          const minPersonRightW = midLabelW + Math.max(inspW, witW, Math.round(fontPx * 3)) * 2;
-
-          const maxRightColW = maxAllowedBoardW - labelColW;
-          const singleTextCandidates = [b.project, b.builder, b.contractor, b.location, statusText];
-          let maxSingleW = 0;
-          singleTextCandidates.forEach((txt) => {
-            const tw = Math.ceil(ctx.measureText(String(txt || "")).width + cellPadX * 2);
-            if (tw > maxSingleW) maxSingleW = tw;
-          });
-
-          const rightColW = Math.min(
-            maxRightColW,
-            Math.max(timeValW, minPersonRightW, Math.min(maxSingleW, maxRightColW))
-          );
-          const bw = labelColW + rightColW;
-
-          const baseRowH = Math.round(fontPx * 1.85);
-          const lineStep = Math.round(fontPx * 1.3);
-          const usableSingleW = Math.max(20, rightColW - cellPadX * 2);
-
-          const itemLines = wrapTextLines(ctx, b.item, usableSingleW);
-          const itemRowH = Math.max(Math.round(baseRowH * 1.65), itemLines.length * lineStep + Math.round(fontPx * 0.7));
-
-          const rows = [
-            { type: "single", label: "工程名稱", val: b.project },
-            { type: "single", label: "營造廠", val: b.builder },
-            { type: "single", label: "承攬廠商", val: b.contractor },
-            { type: "item", label: "查驗項目", lines: itemLines, customH: itemRowH },
-            { type: "single", label: "查驗位置", val: b.location },
-            { type: "person", label: "查驗人員", inspector: b.inspector, mid: "會驗人員", witness: b.witness },
-            { type: "single", label: "查驗時間", val: photoObj.timeStr },
-            { type: "single", label: "查驗現況", val: statusText },
-          ];
-
-          const totalH = rows.reduce((sum, r) => sum + (r.customH || baseRowH), 0);
-          const bx = pad;
-          const by = h - totalH - pad;
-
-          ctx.fillStyle = b.bgMode === "solid" ? "#ffffff" : "rgba(255,255,255,0.65)";
-          ctx.fillRect(bx, by, bw, totalH);
-
-          ctx.strokeStyle = "#1e3a8a";
-          const lineW = Math.max(2, Math.round(fontPx / 7));
-          ctx.lineWidth = lineW;
-          ctx.strokeRect(bx + 0.5, by + 0.5, bw, totalH);
-
-          ctx.textBaseline = "middle";
-          let curY = by;
-
-          rows.forEach((r, rIdx) => {
-            const rh = r.customH || baseRowH;
-
-            if (rIdx > 0) {
-              ctx.beginPath();
-              ctx.moveTo(bx, Math.round(curY) + 0.5);
-              ctx.lineTo(bx + bw, Math.round(curY) + 0.5);
-              ctx.stroke();
-            }
-
-            ctx.beginPath();
-            ctx.moveTo(Math.round(bx + labelColW) + 0.5, curY);
-            ctx.lineTo(Math.round(bx + labelColW) + 0.5, curY + rh);
-            ctx.stroke();
-
-            ctx.font = `700 ${fontPx}px "Microsoft JhengHei", sans-serif`;
-            ctx.fillStyle = "#0f172a";
-            ctx.textAlign = "center";
-            ctx.fillText(r.label, bx + labelColW / 2, curY + rh / 2);
-
-            ctx.textAlign = "left";
-            ctx.font = `600 ${fontPx}px "Microsoft JhengHei", sans-serif`;
-
-            if (r.type === "person") {
-              const halfW = Math.floor((rightColW - midLabelW) / 2);
-              const midX = bx + labelColW + halfW;
-              const witnessX = midX + midLabelW;
-
-              ctx.beginPath();
-              ctx.moveTo(Math.round(midX) + 0.5, curY);
-              ctx.lineTo(Math.round(midX) + 0.5, curY + rh);
-              ctx.moveTo(Math.round(witnessX) + 0.5, curY);
-              ctx.lineTo(Math.round(witnessX) + 0.5, curY + rh);
-              ctx.stroke();
-
-              ctx.save();
-              ctx.beginPath();
-              ctx.rect(bx + labelColW + 1, curY + 1, halfW - 2, rh - 2);
-              ctx.clip();
-              ctx.fillText(String(r.inspector || ""), bx + labelColW + cellPadX, curY + rh / 2);
-              ctx.restore();
-
-              ctx.font = `700 ${fontPx}px "Microsoft JhengHei", sans-serif`;
-              ctx.textAlign = "center";
-              ctx.fillText(r.mid, midX + midLabelW / 2, curY + rh / 2);
-
-              ctx.font = `600 ${fontPx}px "Microsoft JhengHei", sans-serif`;
-              ctx.textAlign = "left";
-              ctx.save();
-              ctx.beginPath();
-              ctx.rect(witnessX + 1, curY + 1, bw - (witnessX - bx) - 2, rh - 2);
-              ctx.clip();
-              ctx.fillText(String(r.witness || ""), witnessX + cellPadX, curY + rh / 2);
-              ctx.restore();
-            } else if (r.type === "item") {
-              const blockH = r.lines.length * lineStep;
-              const startY = curY + (rh - blockH) / 2 + lineStep / 2;
-              r.lines.forEach((lineTxt, lIdx) => {
-                ctx.fillText(lineTxt, bx + labelColW + cellPadX, startY + lIdx * lineStep);
-              });
-            } else {
-              ctx.save();
-              ctx.beginPath();
-              ctx.rect(bx + labelColW + 1, curY + 1, rightColW - 2, rh - 2);
-              ctx.clip();
-              ctx.fillText(String(r.val || ""), bx + labelColW + cellPadX, curY + rh / 2);
-              ctx.restore();
-            }
-
-            curY += rh;
-          });
-
-          const mergedRaw = saveCanvas.toDataURL("image/jpeg", 0.98);
-          const exifBytes = photoObj.exifApp1 || extractRawExifApp1FromDataUrl(photoObj.src) || buildGeneratedExifApp1({ dateTimeStr: formatExifDateTime(new Date()), digitalZoom: 1 });
-          resolve(injectExifIntoJpegDataUrl(mergedRaw, exifBytes));
-        };
-        img.src = photoObj.src;
-      });
-    }
-
-    async function saveSelectedToPhone() {
-      if (isBusyExporting) return;
-      const selectedList = photos.filter((p) => p.selected);
-      if (selectedList.length === 0) {
-        camStatus.textContent = "請先點縮圖右上圓圈勾選至少一張要存入手機的照片。";
-        return;
-      }
-
-      isBusyExporting = true;
-      btnSavePhoto.disabled = true;
-      try {
-        const usedNames = new Set();
-        const files = [];
-        for (let i = 0; i < selectedList.length; i++) {
-          camStatus.textContent = `正在處理第 ${i + 1} / ${selectedList.length} 張照片...`;
-          const item = selectedList[i];
-          const dataUrl = await buildMergedDataUrlFromPhoto(item);
-          const res = await fetch(dataUrl);
-          const blob = await res.blob();
-          const fileName = buildFormattedPhotoFilename(item.board, item.timeStr, i + 1, usedNames);
-          files.push(new File([blob], fileName, { type: "image/jpeg" }));
-        }
-
-        try {
-          if (navigator.canShare && navigator.canShare({ files })) {
-            await navigator.share({
-              files,
-              title: "工程查驗照片",
-            });
-            camStatus.textContent = `已開啟系統分享／儲存選單（共 ${files.length} 張），每張皆套用自動檔名規則與 EXIF。`;
-            return;
-          }
-        } catch (_) {}
-
-        files.forEach((f) => {
-          triggerBlobDownload(f, f.name);
-        });
-        camStatus.textContent = `已觸發 ${files.length} 張照片下載（依自動檔名規則命名）。`;
-      } finally {
-        isBusyExporting = false;
-        btnSavePhoto.disabled = false;
-      }
-    }
-
-    /* ================= 匯出功能：ZIP（依資料夾分類＋CSV）與 A4 照片表（每頁 6 張） ================= */
-    async function exportSelectedAsZip(groupMode) {
-      if (isBusyExporting) return;
-      const selectedList = photos.filter((p) => p.selected);
-      if (selectedList.length === 0) {
-        camStatus.textContent = "請先勾選至少一張照片再執行 ZIP 打包匯出。";
-        return;
-      }
-
-      isBusyExporting = true;
-      try {
-        const { datePart } = parseCompactDateAndTime(nowTimeStr());
-        const projPrefix = sanitizeFileSegment(selectedList[0].board.project, 20) || "工程查驗";
-        const modeLabel = groupMode === "status" ? "依查驗現況分類" : "依查驗位置分類";
-        const rootFolder = `${projPrefix}_${datePart}_${modeLabel}`;
-
-        const zipEntries = [];
-        const csvRecords = [];
-        const usedPathSet = new Set();
-
-        for (let i = 0; i < selectedList.length; i++) {
-          camStatus.textContent = `正在合成並打包第 ${i + 1} / ${selectedList.length} 張照片...`;
-          const item = selectedList[i];
-          const mergedDataUrl = await buildMergedDataUrlFromPhoto(item);
-          const jpgBytes = dataUrlToUint8Array(mergedDataUrl);
-
-          const rawFolder = groupMode === "status"
-            ? getResolvedStatusText(item.board.status, item.board.statusOther)
-            : (item.board.location || "未填寫位置");
-          const folderName = sanitizeFileSegment(rawFolder, 24) || (groupMode === "status" ? "未分類現況" : "未填寫位置");
-
-          const baseFileName = buildFormattedPhotoFilename(item.board, item.timeStr, i + 1);
-          const stem = baseFileName.replace(/\.jpg$/i, "");
-          let fullPath = `${rootFolder}/${folderName}/${baseFileName}`;
-          let finalFileName = baseFileName;
-          let dup = 2;
-          while (usedPathSet.has(fullPath)) {
-            finalFileName = `${stem}_${dup}.jpg`;
-            fullPath = `${rootFolder}/${folderName}/${finalFileName}`;
-            dup++;
-          }
-          usedPathSet.add(fullPath);
-
-          zipEntries.push({
-            path: fullPath,
-            data: jpgBytes,
-            date: new Date(),
-          });
-
-          csvRecords.push({
-            folderName,
-            fileName: finalFileName,
-            board: item.board,
-            timeStr: item.timeStr,
-          });
-        }
-
-        const csvBytes = buildCsvBytes(csvRecords, 6);
-        zipEntries.push({
-          path: `${rootFolder}/查驗清冊_每頁6張.csv`,
-          data: csvBytes,
-          date: new Date(),
-        });
-
-        camStatus.textContent = "正在產生 ZIP 壓縮檔...";
-        const zipBlob = buildZipBlob(zipEntries);
-        const zipFileName = `${rootFolder}.zip`;
-        triggerBlobDownload(zipBlob, zipFileName);
-        camStatus.textContent = `已完成「${zipFileName}」打包下載（共 ${selectedList.length} 張照片＋查驗清冊 CSV）。`;
-      } finally {
-        isBusyExporting = false;
-      }
-    }
-
-    function exportSelectedAsCsvOnly() {
-      const selectedList = photos.filter((p) => p.selected);
-      if (selectedList.length === 0) {
-        camStatus.textContent = "請先勾選至少一張照片再匯出查驗清冊 CSV。";
-        return;
-      }
-      const usedNames = new Set();
-      const csvRecords = selectedList.map((item, idx) => {
-        const fn = buildFormattedPhotoFilename(item.board, item.timeStr, idx + 1, usedNames);
-        const locFolder = sanitizeFileSegment(item.board.location, 24) || "未填寫位置";
-        return {
-          folderName: locFolder,
-          fileName: fn,
-          board: item.board,
-          timeStr: item.timeStr,
-        };
-      });
-      const totalPages = Math.ceil(csvRecords.length / 6);
-      const csvBytes = buildCsvBytes(csvRecords, 6);
-      const blob = new Blob([csvBytes], { type: "text/csv;charset=utf-8;" });
-      const { datePart } = parseCompactDateAndTime(nowTimeStr());
-      const projPrefix = sanitizeFileSegment(selectedList[0].board.project, 20) || "工程查驗";
-      triggerBlobDownload(blob, `${projPrefix}_${datePart}_查驗清冊_每頁6張.csv`);
-      camStatus.textContent = `已匯出查驗清冊 CSV（共 ${selectedList.length} 筆紀錄，每頁 6 張共 ${totalPages} 頁）。`;
-    }
-
-    function escapeHtml(str) {
-      return String(str == null ? "" : str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    async function exportSelectedAsPrintableReport() {
-      if (isBusyExporting) return;
-      const selectedList = photos.filter((p) => p.selected);
-      if (selectedList.length === 0) {
-        camStatus.textContent = "請先勾選至少一張照片再產生 A4 工程查驗照片表。";
-        return;
-      }
-
-      isBusyExporting = true;
-      try {
-        const usedNames = new Set();
-        const itemsHtmlData = [];
-        for (let i = 0; i < selectedList.length; i++) {
-          camStatus.textContent = `正在排版第 ${i + 1} / ${selectedList.length} 張報表照片（每頁 6 張）...`;
-          const item = selectedList[i];
-          const mergedUrl = await buildMergedDataUrlFromPhoto(item);
-          const fn = buildFormattedPhotoFilename(item.board, item.timeStr, i + 1, usedNames);
-          itemsHtmlData.push({
-            index: i + 1,
-            imgUrl: mergedUrl,
-            fileName: fn,
-            board: item.board,
-            timeStr: item.timeStr,
-            statusText: getResolvedStatusText(item.board.status, item.board.statusOther),
-          });
-        }
-
-        const reportTitle = itemsHtmlData[0].board.project || "工程施工查驗照片表";
-        const perPage = 6;
-        const pages = [];
-        for (let i = 0; i < itemsHtmlData.length; i += perPage) {
-          pages.push(itemsHtmlData.slice(i, i + perPage));
-        }
-
-        const pageBlocks = pages.map((group, pIdx) => {
-          const cards = group.map((entry) => `
-            <div class="photo-record">
-              <div class="photo-col">
-                <img src="${entry.imgUrl}" alt="查驗照片 ${entry.index}" />
-              </div>
-              <div class="meta-col">
-                <div class="card-top-bar">
-                  <span>#${entry.index} ${escapeHtml(entry.statusText)}</span>
-                  <span class="card-fn">${escapeHtml(entry.fileName)}</span>
-                </div>
-                <table class="meta-table">
-                  <tr><th>位置</th><td>${escapeHtml(entry.board.location)}</td></tr>
-                  <tr><th>項目</th><td class="pre-line">${escapeHtml(entry.board.item)}</td></tr>
-                  <tr><th>人員</th><td>${escapeHtml(entry.board.inspector)}／${escapeHtml(entry.board.witness)}</td></tr>
-                  <tr><th>時間</th><td>${escapeHtml(entry.timeStr)}</td></tr>
-                  <tr><th>廠商</th><td>${escapeHtml(entry.board.contractor || entry.board.builder)}</td></tr>
-                </table>
-              </div>
-            </div>
-          `).join("");
-
-          return `
-            <section class="a4-page">
-              <header class="page-header">
-                <div class="doc-title">${escapeHtml(reportTitle)} — 工程查驗照片表（每頁 6 張）</div>
-                <div class="doc-page">第 ${pIdx + 1} 頁 ／ 共 ${pages.length} 頁</div>
-              </header>
-              <div class="records-grid">${cards}</div>
-            </section>
-          `;
-        }).join("");
-
-        const htmlDoc = `<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="UTF-8" />
-  <title>${escapeHtml(reportTitle)} - 工程查驗照片表（每頁 6 張）</title>
-  <style>
-    @page { size: A4 portrait; margin: 8mm; }
-    * { box-sizing: border-box; }
-    body {
-      font-family: "Microsoft JhengHei", sans-serif;
-      margin: 0;
-      padding: 0;
-      background: #e2e8f0;
-      color: #0f172a;
-    }
-    .toolbar {
-      position: sticky;
-      top: 0;
-      background: #1e3a8a;
-      color: #fff;
-      padding: 10px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      z-index: 100;
-    }
-    .toolbar button {
-      background: #facc15;
-      color: #0f172a;
-      border: none;
-      padding: 8px 14px;
-      font-size: 14px;
-      font-weight: bold;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-    .a4-page {
-      width: 210mm;
-      height: 297mm;
-      margin: 12px auto;
-      padding: 8mm;
-      background: #ffffff;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
-      display: flex;
-      flex-direction: column;
-      page-break-after: always;
-      overflow: hidden;
-    }
-    .a4-page:last-child { page-break-after: auto; }
-    .page-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      border-bottom: 2px solid #1e3a8a;
-      padding-bottom: 4px;
-      margin-bottom: 6px;
-      flex: 0 0 auto;
-    }
-    .doc-title { font-size: 14px; font-weight: bold; color: #1e3a8a; }
-    .doc-page { font-size: 11px; color: #475569; }
-    .records-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      grid-template-rows: repeat(3, 1fr);
-      gap: 6px;
-      flex: 1 1 auto;
-      min-height: 0;
-    }
-    .photo-record {
-      display: grid;
-      grid-template-columns: 44% 56%;
-      border: 1.2px solid #1e3a8a;
-      min-height: 0;
-      overflow: hidden;
-    }
-    .photo-col {
-      background: #0f172a;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      border-right: 1.2px solid #1e3a8a;
-    }
-    .photo-col img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
-    }
-    .meta-col {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      min-height: 0;
-    }
-    .card-top-bar {
-      background: #1e3a8a;
-      color: #ffffff;
-      font-size: 10px;
-      font-weight: bold;
-      padding: 2px 6px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 4px;
-      flex: 0 0 auto;
-    }
-    .card-fn {
-      font-size: 9px;
-      font-weight: normal;
-      color: #fde68a;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-width: 56%;
-    }
-    .meta-table {
-      width: 100%;
-      height: 100%;
-      border-collapse: collapse;
-      font-size: 10px;
-      line-height: 1.2;
-    }
-    .meta-table th, .meta-table td {
-      border-bottom: 1px solid #cbd5e1;
-      padding: 2px 5px;
-      vertical-align: middle;
-      word-break: break-word;
-    }
-    .meta-table tr:last-child th, .meta-table tr:last-child td {
-      border-bottom: none;
-    }
-    .meta-table th {
-      width: 38px;
-      background: #f1f5f9;
-      color: #1e3a8a;
-      text-align: center;
-      border-right: 1px solid #cbd5e1;
-      white-space: nowrap;
-      font-weight: bold;
-    }
-    .pre-line { white-space: pre-line; }
-    @media print {
-      body { background: #fff; }
-      .toolbar { display: none; }
-      .a4-page {
-        width: auto;
-        height: auto;
-        margin: 0;
-        padding: 0;
-        box-shadow: none;
-      }
-    }
-  </style>
-</head>
-<body>
-  <div class="toolbar">
-    <span>共 ${itemsHtmlData.length} 張查驗照片（每頁 6 張，共 ${pages.length} 頁 A4）— 點右側按鈕可直接列印或另存 PDF</span>
-    <button type="button" onclick="window.print()">列印 ／ 另存 PDF</button>
-  </div>
-  ${pageBlocks}
-</body>
-</html>`;
-
-        const reportBlob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
-        const reportUrl = URL.createObjectURL(reportBlob);
-        const win = window.open(reportUrl, "_blank");
-        if (!win) {
-          const { datePart } = parseCompactDateAndTime(nowTimeStr());
-          const projPrefix = sanitizeFileSegment(reportTitle, 20) || "工程查驗";
-          triggerBlobDownload(reportBlob, `${projPrefix}_${datePart}_查驗照片表_每頁6張.html`);
-          camStatus.textContent = "瀏覽器阻擋彈出視窗，已改為直接下載每頁 6 張 A4 查驗照片表檔案。";
-        } else {
-          camStatus.textContent = `已開啟每頁 6 張 A4 工程查驗照片表（共 ${itemsHtmlData.length} 張，${pages.length} 頁），點右上角「列印／另存 PDF」即可輸出。`;
-        }
-      } finally {
-        isBusyExporting = false;
-      }
-    }
-
-    async function handleFilesAdded(fileList, sourceLabel) {
-      const files = Array.from(fileList || []);
+    function handleGalleryFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f.type && f.type.startsWith("image/"));
       if (files.length === 0) return;
 
       stopLiveCamera(false);
-      const stamp = nowTimeStr();
-      pEls.time.value = stamp;
 
       const snapshotBoard = {
         project: pEls.project.value,
@@ -3290,53 +2659,946 @@
         bgMode: pEls.bgMode.value,
       };
 
-      let lastAddedId = null;
-      for (const file of files) {
-        let origExifApp1 = null;
-        try {
-          const buf = await file.arrayBuffer();
-          origExifApp1 = extractRawExifApp1FromBuffer(buf);
-        } catch (_) {}
+      const stamp = nowTimeStr();
+      pEls.time.value = stamp;
+      let loadedCount = 0;
 
-        const dataUrl = await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.readAsDataURL(file);
-        });
-        const newId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        photos.push({
-          id: newId,
-          src: dataUrl,
-          exifApp1: origExifApp1,
-          timeStr: stamp,
-          selected: false,
-          board: Object.assign({}, snapshotBoard),
-        });
-        lastAddedId = newId;
+      files.forEach((file, i) => {
+        const bufReader = new FileReader();
+        bufReader.onload = (bufEv) => {
+          const rawExif = extractRawExifApp1FromBuffer(bufEv.target.result);
+          const dataReader = new FileReader();
+          dataReader.onload = (ev) => {
+            const id = `${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`;
+            photos.push({
+              id,
+              src: ev.target.result,
+              exifApp1: rawExif,
+              timeStr: stamp,
+              selected: false,
+              board: Object.assign({}, snapshotBoard),
+            });
+            loadedCount++;
+            if (loadedCount === files.length) {
+              previewId = photos[photos.length - 1].id;
+              editingId = null;
+              switchTab("photoTab");
+              refreshPreviewBoard();
+              renderGallery();
+              schedulePersistPhotosToIDB(true);
+              camStatus.textContent = `已從圖庫加入 ${files.length} 張照片（共 ${photos.length} 張，已本機暫存）。點縮圖可個別編輯。`;
+            }
+          };
+          dataReader.readAsDataURL(file);
+        };
+        bufReader.readAsArrayBuffer(file);
+      });
+    }
+
+    function dataUrlToFile(dataUrl, filename) {
+      const arr = dataUrl.split(",");
+      const mime = (arr[0].match(/:(.*?);/) || [])[1] || "image/jpeg";
+      const bstr = atob(arr[1]);
+      let n = bstr.length;
+      const u8arr = new Uint8Array(n);
+      while (n--) {
+        u8arr[n] = bstr.charCodeAt(n);
+      }
+      return new File([u8arr], filename, { type: mime });
+    }
+
+    function saveDataUrlFallback(dataUrl, filename) {
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function wrapTextLines(ctx, text, maxWidth) {
+      const paragraphs = String(text || "").split(/\r?\n/);
+      const lines = [];
+      paragraphs.forEach((para) => {
+        if (para === "") {
+          lines.push("");
+          return;
+        }
+        let line = "";
+        for (const ch of para) {
+          const test = line + ch;
+          if (ctx.measureText(test).width > maxWidth && line !== "") {
+            lines.push(line);
+            line = ch;
+          } else {
+            line = test;
+          }
+        }
+        lines.push(line);
+      });
+      return lines.length ? lines : [""];
+    }
+
+    function fitSingleLineText(ctx, text, maxWidth) {
+      const str = String(text || "");
+      if (ctx.measureText(str).width <= maxWidth) return str;
+      let out = str;
+      while (out.length > 0 && ctx.measureText(out + "…").width > maxWidth) {
+        out = out.slice(0, -1);
+      }
+      return out + "…";
+    }
+
+    function compositePhotoWithBoard(photoObj, quality = 0.96, maxDimension = 0) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const origW = img.naturalWidth || 1080;
+          const origH = img.naturalHeight || 1440;
+          let targetW = origW;
+          let targetH = origH;
+
+          if (maxDimension > 0 && Math.max(origW, origH) > maxDimension) {
+            const ratio = maxDimension / Math.max(origW, origH);
+            targetW = Math.round(origW * ratio);
+            targetH = Math.round(origH * ratio);
+          }
+
+          saveCanvas.width = targetW;
+          saveCanvas.height = targetH;
+          const ctx = saveCanvas.getContext("2d");
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          const b = getPhotoBoardData(photoObj);
+          const stageW = cameraStage.clientWidth || 360;
+          const unit = (targetW / stageW) * 0.4;
+
+          const margin = Math.round(10 * unit);
+          const borderOuter = Math.max(1, 2.5 * unit);
+          const borderInner = Math.max(1, 2 * unit);
+          const labelW = 76 * unit;
+          const padX = 7 * unit;
+          const padY = 5 * unit;
+          const lineH = 18 * unit;
+          const fontSize = Math.max(9, Math.round(13 * unit));
+          const fontFamily = '"Microsoft JhengHei", sans-serif';
+
+          const maxBoardW = targetW - margin * 2;
+          const maxValW = Math.max(40 * unit, maxBoardW - labelW - padX * 2);
+
+          ctx.font = `600 ${fontSize}px ${fontFamily}`;
+          const timeTextW = ctx.measureText(b.time || "").width;
+          const desiredBoardW = labelW + timeTextW + padX * 2 + borderOuter * 2;
+          const boardW = Math.min(maxBoardW, Math.max(labelW + 80 * unit, desiredBoardW));
+          const valW = boardW - labelW;
+
+          const singleRows = [
+            { label: "工程名稱", val: b.project },
+            { label: "營造廠", val: b.builder },
+            { label: "承攬廠商", val: b.contractor },
+            { label: "查驗項目", val: b.item, minLines: 2 },
+            { label: "查驗位置", val: b.location },
+          ];
+
+          const computedRows = singleRows.map((r) => {
+            const lines = wrapTextLines(ctx, r.val, Math.min(maxValW, valW - padX * 2));
+            const count = Math.max(lines.length, r.minLines || 1);
+            const h = count * lineH + padY * 2;
+            return { type: "single", label: r.label, lines, h };
+          });
+
+          const personH = lineH + padY * 2;
+          computedRows.push({
+            type: "person",
+            label1: "查驗人員",
+            val1: b.inspector,
+            label2: "會驗人員",
+            val2: b.witness,
+            h: personH,
+          });
+
+          computedRows.push({
+            type: "single",
+            label: "查驗時間",
+            lines: [b.time || ""],
+            h: lineH + padY * 2,
+          });
+
+          const statusLines = wrapTextLines(ctx, b.status, valW - padX * 2);
+          computedRows.push({
+            type: "single",
+            label: "查驗現況",
+            lines: statusLines,
+            h: Math.max(statusLines.length, 1) * lineH + padY * 2,
+          });
+
+          const boardH = computedRows.reduce((sum, r) => sum + r.h, 0);
+          const bx = margin;
+          const by = targetH - margin - boardH;
+
+          ctx.fillStyle = b.bgMode === "solid"
+            ? "rgba(255, 255, 255, 1)"
+            : "rgba(255, 255, 255, 0.65)";
+          ctx.fillRect(bx, by, boardW, boardH);
+
+          ctx.textBaseline = "middle";
+          let curY = by;
+
+          computedRows.forEach((row, idx) => {
+            const isLast = idx === computedRows.length - 1;
+
+            ctx.font = `700 ${fontSize}px ${fontFamily}`;
+            ctx.fillStyle = "#0f172a";
+            ctx.textAlign = "center";
+            ctx.fillText(row.label || row.label1, bx + labelW / 2, curY + row.h / 2);
+
+            ctx.strokeStyle = "#1e3a8a";
+            ctx.lineWidth = borderInner;
+            ctx.beginPath();
+            ctx.moveTo(bx + labelW, curY);
+            ctx.lineTo(bx + labelW, curY + row.h);
+            ctx.stroke();
+
+            if (row.type === "single") {
+              ctx.font = `600 ${fontSize}px ${fontFamily}`;
+              ctx.fillStyle = "#0f172a";
+              ctx.textAlign = "left";
+              const totalTextH = row.lines.length * lineH;
+              const startTextY = curY + (row.h - totalTextH) / 2 + lineH / 2;
+              row.lines.forEach((ln, li) => {
+                ctx.fillText(ln, bx + labelW + padX, startTextY + li * lineH);
+              });
+            } else {
+              ctx.font = `700 ${fontSize}px ${fontFamily}`;
+              const midLabelW = ctx.measureText(row.label2).width + 12 * unit;
+              const halfValW = Math.max(10, (valW - midLabelW) / 2);
+
+              const v1X = bx + labelW;
+              const midX = v1X + halfValW;
+              const v2X = midX + midLabelW;
+
+              ctx.font = `600 ${fontSize}px ${fontFamily}`;
+              ctx.fillStyle = "#0f172a";
+              ctx.textAlign = "left";
+              const t1 = fitSingleLineText(ctx, row.val1, Math.max(8, halfValW - padX * 2));
+              ctx.fillText(t1, v1X + padX, curY + row.h / 2);
+
+              ctx.strokeStyle = "#1e3a8a";
+              ctx.lineWidth = borderInner;
+              ctx.beginPath();
+              ctx.moveTo(midX, curY);
+              ctx.lineTo(midX, curY + row.h);
+              ctx.moveTo(v2X, curY);
+              ctx.lineTo(v2X, curY + row.h);
+              ctx.stroke();
+
+              ctx.font = `700 ${fontSize}px ${fontFamily}`;
+              ctx.textAlign = "center";
+              ctx.fillText(row.label2, midX + midLabelW / 2, curY + row.h / 2);
+
+              ctx.font = `600 ${fontSize}px ${fontFamily}`;
+              ctx.textAlign = "left";
+              const t2 = fitSingleLineText(ctx, row.val2, Math.max(8, halfValW - padX * 2));
+              ctx.fillText(t2, v2X + padX, curY + row.h / 2);
+            }
+
+            if (!isLast) {
+              ctx.strokeStyle = "#1e3a8a";
+              ctx.lineWidth = borderInner;
+              ctx.beginPath();
+              ctx.moveTo(bx, curY + row.h);
+              ctx.lineTo(bx + boardW, curY + row.h);
+              ctx.stroke();
+            }
+
+            curY += row.h;
+          });
+
+          ctx.strokeStyle = "#1e3a8a";
+          ctx.lineWidth = borderOuter;
+          ctx.strokeRect(bx, by, boardW, boardH);
+
+          const rawJpegUrl = saveCanvas.toDataURL("image/jpeg", quality);
+          const exifApp1 = photoObj.exifApp1 || extractRawExifApp1FromDataUrl(photoObj.src);
+          const finalJpegUrl = injectExifIntoJpegDataUrl(rawJpegUrl, exifApp1);
+          resolve(finalJpegUrl);
+        };
+        img.src = photoObj.src;
+      });
+    }
+
+    async function saveSelectedPhotosToAlbum() {
+      const selectedList = photos.filter((p) => p.selected);
+      if (selectedList.length === 0) {
+        camStatus.textContent = "請先勾選要存入的照片（點縮圖右上角圓圈可勾選，或按「全選」）。";
+        return;
       }
 
-      if (lastAddedId) {
-        previewId = lastAddedId;
+      btnSavePhoto.disabled = true;
+      camStatus.textContent = `正在高畫質合成並保留 EXIF（共 ${selectedList.length} 張），請稍候...`;
+
+      const usedNames = new Set();
+      const files = [];
+      for (let i = 0; i < selectedList.length; i++) {
+        const p = selectedList[i];
+        const dataUrl = await compositePhotoWithBoard(p, 0.96, 0);
+        const filename = buildFormattedPhotoFilename(p.board, p.timeStr, i + 1, usedNames);
+        files.push({ dataUrl, filename, file: dataUrlToFile(dataUrl, filename) });
       }
+
+      btnSavePhoto.disabled = false;
+
+      if (navigator.canShare && navigator.share) {
+        const shareFiles = files.map((f) => f.file);
+        if (navigator.canShare({ files: shareFiles })) {
+          try {
+            await navigator.share({
+              files: shareFiles,
+              title: "工程查驗照片",
+            });
+            camStatus.textContent = `已開啟系統分享選單（共 ${files.length} 張），請點「儲存影像」存入相簿，或「儲存到檔案」保留自訂檔名。`;
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") {
+              camStatus.textContent = "已取消分享儲存。";
+              return;
+            }
+          }
+        }
+      }
+
+      files.forEach((f, idx) => {
+        setTimeout(() => saveDataUrlFallback(f.dataUrl, f.filename), idx * 250);
+      });
+      camStatus.textContent = `已下載 ${files.length} 張自訂檔名照片（含 EXIF 拍攝資訊）。`;
+    }
+
+    /* ================= 批次匯出功能（ZIP 分類資料夾 / A4 每頁 6 張留白備註列印報表 / Excel 查驗清冊每頁 6 張） ================= */
+    function getTargetPhotosForExport() {
+      const selected = photos.filter((p) => p.selected);
+      if (selected.length > 0) return selected;
+      return photos.slice();
+    }
+
+    async function exportZipGrouped(groupBy) {
+      if (isBusyExporting) return;
+      const targets = getTargetPhotosForExport();
+      if (targets.length === 0) {
+        camStatus.textContent = "目前清單沒有照片可匯出，請先拍照或從照片圖庫加入。";
+        return;
+      }
+
+      isBusyExporting = true;
+      camStatus.textContent = `正在產生分類 ZIP 壓縮包（共 ${targets.length} 張，含 EXIF 與查驗清冊），請稍候...`;
+
+      try {
+        const zipEntries = [];
+        const folderUsedNames = {};
+        const manifestRecords = [];
+
+        for (let i = 0; i < targets.length; i++) {
+          const p = targets[i];
+          const rawGroupLabel = groupBy === "status"
+            ? getResolvedStatusText(p.board.status, p.board.statusOther)
+            : String(p.board.location || "").trim();
+          const folderName = sanitizeFileSegment(rawGroupLabel, 26) || (groupBy === "status" ? "未分類現況" : "未填寫位置");
+
+          if (!folderUsedNames[folderName]) {
+            folderUsedNames[folderName] = new Set();
+          }
+          const fileName = buildFormattedPhotoFilename(p.board, p.timeStr, i + 1, folderUsedNames[folderName]);
+          const dataUrl = await compositePhotoWithBoard(p, 0.94, 0);
+          const jpgBytes = dataUrlToUint8Array(dataUrl);
+
+          zipEntries.push({
+            path: `${folderName}/${fileName}`,
+            data: jpgBytes,
+          });
+
+          manifestRecords.push({
+            folderName,
+            fileName,
+            timeStr: p.timeStr,
+            board: p.board,
+          });
+        }
+
+        const csvBytes = buildCsvBytes(manifestRecords, 6);
+        zipEntries.push({
+          path: "工程查驗清冊_每頁6張.csv",
+          data: csvBytes,
+        });
+
+        const zipBlob = buildZipBlob(zipEntries);
+        const { dateTimePart } = parseCompactDateAndTime(nowTimeStr());
+        const projPrefix = sanitizeFileSegment(targets[0].board.project, 20) || "工程查驗";
+        const modeTag = groupBy === "status" ? "依查驗現況分類" : "依查驗位置分類";
+        const zipFilename = `${projPrefix}_${modeTag}_${dateTimePart}.zip`;
+
+        triggerBlobDownload(zipBlob, zipFilename);
+        camStatus.textContent = `已匯出 ZIP 壓縮包「${zipFilename}」（共 ${targets.length} 張照片＋工程查驗清冊 CSV）。`;
+      } catch (err) {
+        camStatus.textContent = `ZIP 打包失敗：${err && err.message ? err.message : "請重試"}`;
+      } finally {
+        isBusyExporting = false;
+      }
+    }
+
+    function escapeHtmlText(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    /* 1. 匯出 A4 工程查驗照片表（每頁 6 張：2 欄 × 3 列滿框照片 + 下方留白「備註：」欄位） */
+    async function exportPrintablePhotoReport() {
+      if (isBusyExporting) return;
+      const targets = getTargetPhotosForExport();
+      if (targets.length === 0) {
+        camStatus.textContent = "目前清單沒有照片可產生報表，請先拍照或從照片圖庫加入。";
+        return;
+      }
+
+      isBusyExporting = true;
+      camStatus.textContent = `正在產生 A4 工程查驗照片表（每頁 6 張，共 ${targets.length} 張），請稍候...`;
+
+      try {
+        const usedNames = new Set();
+        const items = [];
+        for (let i = 0; i < targets.length; i++) {
+          const p = targets[i];
+          const dataUrl = await compositePhotoWithBoard(p, 0.90, 1400);
+          const fileName = buildFormattedPhotoFilename(p.board, p.timeStr, i + 1, usedNames);
+          items.push({
+            index: i + 1,
+            dataUrl,
+            fileName,
+            status: getResolvedStatusText(p.board.status, p.board.statusOther),
+          });
+        }
+
+        const projectTitle = escapeHtmlText(String(targets[0].board.project || "").trim() || "工程查驗照片表");
+        const perPage = 6;
+        const totalPages = Math.ceil(items.length / perPage);
+        let pagesHtml = "";
+
+        for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+          const slice = items.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
+          const cardsHtml = slice.map((it) => `
+            <div class="card">
+              <div class="card-head">
+                <span class="status-pill">#${it.index} ${escapeHtmlText(it.status)}</span>
+                <span class="file-label">${escapeHtmlText(it.fileName)}</span>
+              </div>
+              <div class="photo-box">
+                <img src="${it.dataUrl}" alt="#${it.index}" />
+              </div>
+              <div class="remark-box">
+                <span class="remark-label">備註：</span>
+                <div class="remark-input" contenteditable="true" spellcheck="false"></div>
+              </div>
+            </div>
+          `).join("");
+
+          pagesHtml += `
+            <section class="a4-page">
+              <header class="page-header">
+                <div class="doc-title">${projectTitle} — 工程查驗照片表（每頁 6 張）</div>
+                <div class="page-num">第 ${pageIdx + 1} 頁 / 共 ${totalPages} 頁</div>
+              </header>
+              <div class="cards-grid">
+                ${cardsHtml}
+              </div>
+            </section>
+          `;
+        }
+
+        const reportHtml = `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>${projectTitle} - 工程查驗照片表（每頁6張）</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #1e3a8a;
+      color: #fff;
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .toolbar button {
+      background: #facc15;
+      color: #0f172a;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-weight: bold;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .a4-page {
+      width: 210mm;
+      height: 297mm;
+      margin: 12px auto;
+      background: #ffffff;
+      padding: 9mm 10mm;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16);
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+      break-after: page;
+    }
+    .a4-page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 1.5px solid #cbd5e1;
+      padding-bottom: 5px;
+      margin-bottom: 7px;
+      flex: 0 0 auto;
+    }
+    .doc-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .page-num {
+      font-size: 11px;
+      color: #475569;
+      white-space: nowrap;
+    }
+    .cards-grid {
+      flex: 1 1 auto;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 7px;
+      min-height: 0;
+    }
+    .card {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 7px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 7px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      flex: 0 0 auto;
+    }
+    .status-pill {
+      background: #1e3a8a;
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+    .file-label {
+      font-size: 10px;
+      color: #334155;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .photo-box {
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      background: #f1f5f9;
+      overflow: hidden;
+    }
+    .photo-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .remark-box {
+      flex: 0 0 16.5mm;
+      border-top: 1px solid #cbd5e1;
+      background: #ffffff;
+      padding: 4px 8px;
+      display: flex;
+      flex-direction: column;
+    }
+    .remark-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.3;
+    }
+    .remark-input {
+      flex: 1 1 auto;
+      font-size: 10.5px;
+      color: #1e293b;
+      line-height: 1.35;
+      outline: none;
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    @media print {
+      body { background: #ffffff; }
+      .toolbar { display: none !important; }
+      .a4-page {
+        margin: 0;
+        width: 100%;
+        height: 277mm;
+        padding: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>共 ${items.length} 張查驗照片（每頁 6 張，共 ${totalPages} 頁 A4）— 點「備註：」下方可直接輸入文字，或按右側列印／另存 PDF</span>
+    <button type="button" onclick="window.print()">列印 / 另存 PDF</button>
+  </div>
+  ${pagesHtml}
+</body>
+</html>`;
+
+        const reportBlob = new Blob([reportHtml], { type: "text/html;charset=utf-8" });
+        const reportUrl = URL.createObjectURL(reportBlob);
+        const win = window.open(reportUrl, "_blank");
+        if (!win) {
+          const { dateTimePart } = parseCompactDateAndTime(nowTimeStr());
+          triggerBlobDownload(reportBlob, `${projectTitle}_查驗照片表_每頁6張_${dateTimePart}.html`);
+          camStatus.textContent = "已下載 A4 查驗照片表檔案（每頁 6 張，含留白備註欄），開啟即可列印或另存 PDF。";
+        } else {
+          camStatus.textContent = `已開啟 A4 工程查驗照片表（每頁 6 張，共 ${totalPages} 頁），點「備註：」可直接打字或列印手寫。`;
+        }
+      } finally {
+        isBusyExporting = false;
+      }
+    }
+
+    /* 2. 匯出查驗清冊每頁 6 張（Excel .xls 表格，採相同 2 欄 × 3 列照片＋下方留白「備註：」儲存格排版） */
+    async function exportExcelSixPerPage() {
+      if (isBusyExporting) return;
+      const targets = getTargetPhotosForExport();
+      if (targets.length === 0) {
+        camStatus.textContent = "目前清單沒有照片可匯出 Excel 查驗清冊，請先拍照或從照片圖庫加入。";
+        return;
+      }
+
+      isBusyExporting = true;
+      camStatus.textContent = `正在產生 Excel 查驗清冊（每頁 6 張，共 ${targets.length} 張），請稍候...`;
+
+      try {
+        const usedNames = new Set();
+        const items = [];
+        for (let i = 0; i < targets.length; i++) {
+          const p = targets[i];
+          const dataUrl = await compositePhotoWithBoard(p, 0.86, 560);
+          const fileName = buildFormattedPhotoFilename(p.board, p.timeStr, i + 1, usedNames);
+          items.push({
+            index: i + 1,
+            dataUrl,
+            fileName,
+            timeStr: p.timeStr,
+            status: getResolvedStatusText(p.board.status, p.board.statusOther),
+            board: p.board,
+          });
+        }
+
+        const rawProj = String(targets[0].board.project || "").trim() || "工程查驗清冊";
+        const projectTitle = escapeHtmlText(rawProj);
+        const perPage = 6;
+        const totalPages = Math.ceil(items.length / perPage);
+
+        let sheetBlocksHtml = "";
+        for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+          const slice = items.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
+          sheetBlocksHtml += `
+            <table class="page-table" cellspacing="0" cellpadding="0">
+              <colgroup>
+                <col style="width:110px;" />
+                <col style="width:230px;" />
+                <col style="width:16px;" />
+                <col style="width:110px;" />
+                <col style="width:230px;" />
+              </colgroup>
+              <tr>
+                <td colspan="4" class="sheet-title">${projectTitle} — 工程查驗清冊（每頁 6 張）</td>
+                <td class="sheet-page">第 ${pageIdx + 1} 頁 ／ 共 ${totalPages} 頁</td>
+              </tr>
+              <tr><td colspan="5" style="height:8px;border:none;"></td></tr>
+          `;
+
+          for (let rowIdx = 0; rowIdx < 3; rowIdx++) {
+            const leftIt = slice[rowIdx * 2] || null;
+            const rightIt = slice[rowIdx * 2 + 1] || null;
+            if (!leftIt && !rightIt) continue;
+
+            // 列 1：卡片標頭（深海藍編號＋檔名）
+            sheetBlocksHtml += `<tr>`;
+            if (leftIt) {
+              sheetBlocksHtml += `
+                <td class="card-badge">#${leftIt.index} ${escapeHtmlText(leftIt.status)}</td>
+                <td class="card-file">${escapeHtmlText(leftIt.fileName)}</td>
+              `;
+            } else {
+              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
+            }
+            sheetBlocksHtml += `<td class="gap-col"></td>`;
+            if (rightIt) {
+              sheetBlocksHtml += `
+                <td class="card-badge">#${rightIt.index} ${escapeHtmlText(rightIt.status)}</td>
+                <td class="card-file">${escapeHtmlText(rightIt.fileName)}</td>
+              `;
+            } else {
+              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
+            }
+            sheetBlocksHtml += `</tr>`;
+
+            // 列 2：照片儲存格
+            sheetBlocksHtml += `<tr style="height:210px;">`;
+            if (leftIt) {
+              sheetBlocksHtml += `
+                <td colspan="2" class="photo-cell">
+                  <img src="${leftIt.dataUrl}" width="332" height="202" alt="#${leftIt.index}" />
+                </td>
+              `;
+            } else {
+              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
+            }
+            sheetBlocksHtml += `<td class="gap-col"></td>`;
+            if (rightIt) {
+              sheetBlocksHtml += `
+                <td colspan="2" class="photo-cell">
+                  <img src="${rightIt.dataUrl}" width="332" height="202" alt="#${rightIt.index}" />
+                </td>
+              `;
+            } else {
+              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
+            }
+            sheetBlocksHtml += `</tr>`;
+
+            // 列 3：留白備註儲存格
+            sheetBlocksHtml += `<tr style="height:54px;">`;
+            if (leftIt) {
+              sheetBlocksHtml += `<td colspan="2" class="remark-cell">備註：</td>`;
+            } else {
+              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
+            }
+            sheetBlocksHtml += `<td class="gap-col"></td>`;
+            if (rightIt) {
+              sheetBlocksHtml += `<td colspan="2" class="remark-cell">備註：</td>`;
+            } else {
+              sheetBlocksHtml += `<td colspan="2" class="empty-cell"></td>`;
+            }
+            sheetBlocksHtml += `</tr>`;
+
+            if (rowIdx < 2) {
+              sheetBlocksHtml += `<tr><td colspan="5" style="height:10px;border:none;"></td></tr>`;
+            }
+          }
+
+          sheetBlocksHtml += `</table><br style="page-break-after:always;" />`;
+        }
+
+        const excelHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office"
+  xmlns:x="urn:schemas-microsoft-com:office:excel"
+  xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="UTF-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>工程查驗清冊_每頁6張</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:Print>
+              <x:ValidPrinterInfo/>
+              <x:PaperSizeIndex>9</x:PaperSizeIndex>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body, table, td, th {
+      font-family: "Microsoft JhengHei", sans-serif;
+      color: #0f172a;
+    }
+    .page-table {
+      border-collapse: collapse;
+      width: 696px;
+      margin-bottom: 16px;
+    }
+    .sheet-title {
+      font-size: 14pt;
+      font-weight: bold;
+      color: #0f172a;
+      border-bottom: 2px solid #cbd5e1;
+      padding: 6px 4px;
+      text-align: left;
+    }
+    .sheet-page {
+      font-size: 10pt;
+      color: #475569;
+      border-bottom: 2px solid #cbd5e1;
+      padding: 6px 4px;
+      text-align: right;
+    }
+    .card-badge {
+      background: #1e3a8a;
+      color: #ffffff;
+      font-size: 9.5pt;
+      font-weight: bold;
+      text-align: center;
+      padding: 5px 6px;
+      border: 1px solid #cbd5e1;
+    }
+    .card-file {
+      background: #f8fafc;
+      color: #334155;
+      font-size: 9pt;
+      text-align: right;
+      padding: 5px 8px;
+      border: 1px solid #cbd5e1;
+    }
+    .photo-cell {
+      background: #f1f5f9;
+      text-align: center;
+      vertical-align: middle;
+      padding: 4px;
+      border-left: 1px solid #cbd5e1;
+      border-right: 1px solid #cbd5e1;
+    }
+    .remark-cell {
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 10pt;
+      font-weight: bold;
+      text-align: left;
+      vertical-align: top;
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+    }
+    .gap-col {
+      border: none;
+      background: #ffffff;
+    }
+    .empty-cell {
+      border: none;
+    }
+  </style>
+</head>
+<body>
+  ${sheetBlocksHtml}
+</body>
+</html>`;
+
+        const xlsBlob = new Blob(["\uFEFF" + excelHtml], { type: "application/vnd.ms-excel;charset=utf-8" });
+        const { dateTimePart } = parseCompactDateAndTime(nowTimeStr());
+        const projPrefix = sanitizeFileSegment(rawProj, 20) || "工程查驗";
+        const xlsFilename = `${projPrefix}_工程查驗清冊_每頁6張_${dateTimePart}.xls`;
+
+        triggerBlobDownload(xlsBlob, xlsFilename);
+        camStatus.textContent = `已匯出 Excel 查驗清冊「${xlsFilename}」（每頁 6 張 2×3 格子＋留白備註欄，雙擊可用 Excel 開啟）。`;
+      } catch (err) {
+        camStatus.textContent = `Excel 查驗清冊匯出失敗：${err && err.message ? err.message : "請重試"}`;
+      } finally {
+        isBusyExporting = false;
+      }
+    }
+
+    function toggleSelectAll() {
+      if (photos.length === 0) return;
+      const allSelected = photos.every((p) => p.selected);
+      photos.forEach((p) => { p.selected = !allSelected; });
+      renderGallery();
+      schedulePersistPhotosToIDB(false);
+    }
+
+    function clearAllPhotos() {
+      photos = [];
+      previewId = null;
+      editingId = null;
+      switchTab("photoTab");
       renderGallery();
       refreshPreviewBoard();
       schedulePersistPhotosToIDB(true);
-      camStatus.textContent = `已從「${sourceLabel}」加入 ${files.length} 張照片（共 ${photos.length} 張），已同步本機暫存與原圖 EXIF。`;
+      camStatus.textContent = "已清空照片清單與本機暫存。";
     }
 
-    // 縮放控制列事件
-    zoomBar.addEventListener("click", (ev) => ev.stopPropagation());
-    zoomPresets.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      const chip = ev.target.closest(".zoom-chip");
-      if (!chip) return;
-      setCameraZoom(parseFloat(chip.dataset.zoom));
-    });
-    zoomSlider.addEventListener("input", (ev) => {
-      ev.stopPropagation();
-      setCameraZoom(parseFloat(ev.target.value));
+    // 分頁切換
+    tabBtnPhoto.addEventListener("click", () => switchTab("photoTab"));
+    tabBtnEdit.addEventListener("click", () => switchTab("editTab"));
+
+    // 專案白板樣本事件
+    btnSavePreset.addEventListener("click", saveCurrentProjectPreset);
+    btnDeletePreset.addEventListener("click", deleteSelectedPreset);
+    presetSelect.addEventListener("change", () => applyProjectPresetByName(presetSelect.value));
+
+    // 檔名規則記憶與預覽更新
+    namingRuleSelect.addEventListener("change", () => {
+      try {
+        localStorage.setItem(NAMING_RULE_STORAGE_KEY, namingRuleSelect.value);
+      } catch (_) {}
+      updateNamingPreview();
     });
 
+    // 匯出抽屜與 4 種匯出動作
+    btnToggleExport.addEventListener("click", () => {
+      exportDrawer.classList.toggle("open");
+    });
+    btnCloseExport.addEventListener("click", () => {
+      exportDrawer.classList.remove("open");
+    });
+    btnExportZipLocation.addEventListener("click", () => exportZipGrouped("location"));
+    btnExportZipStatus.addEventListener("click", () => exportZipGrouped("status"));
+    btnExportPrintReport.addEventListener("click", exportPrintablePhotoReport);
+    btnExportExcelSheet.addEventListener("click", exportExcelSixPerPage);
+
+    btnFinishEdit.addEventListener("click", () => {
+      editingId = null;
+      switchTab("photoTab");
+      renderGallery();
+      camStatus.textContent = "已完成該張照片編輯，並已切回「拍照輸入欄位」。";
+    });
+
+    // 鏡頭與快門按鈕事件
     btnStartCamera.addEventListener("click", startLiveCamera);
     btnSnapPhoto.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -3345,78 +3607,44 @@
     btnStopCamera.addEventListener("click", (ev) => {
       ev.stopPropagation();
       stopLiveCamera(true);
-      camStatus.textContent = "已關閉內建鏡頭。";
+      camStatus.textContent = "已關閉鏡頭。";
     });
     btnToggleFullscreen.addEventListener("click", (ev) => {
       ev.stopPropagation();
       toggleFullscreenPhotoMode();
     });
-    btnSavePhoto.addEventListener("click", saveSelectedToPhone);
 
-    // 匯出抽屜控制
-    btnToggleExport.addEventListener("click", () => {
-      exportDrawer.classList.toggle("open");
-    });
-    btnCloseExport.addEventListener("click", () => {
-      exportDrawer.classList.remove("open");
-    });
-    btnExportZipLocation.addEventListener("click", () => exportSelectedAsZip("location"));
-    btnExportZipStatus.addEventListener("click", () => exportSelectedAsZip("status"));
-    btnExportPrintReport.addEventListener("click", exportSelectedAsPrintableReport);
-    btnExportCsvOnly.addEventListener("click", exportSelectedAsCsvOnly);
-
-    // 檔名規則選擇與記憶
-    namingRuleSelect.addEventListener("change", () => {
-      try {
-        localStorage.setItem(NAMING_RULE_STORAGE_KEY, namingRuleSelect.value);
-      } catch (_) {}
-      updateNamingPreview();
+    // 縮放倍率按鈕與滑桿事件
+    zoomPresets.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const btn = ev.target.closest(".zoom-chip");
+      if (!btn) return;
+      setCameraZoom(parseFloat(btn.dataset.zoom));
     });
 
-    btnSavePreset.addEventListener("click", saveCurrentProjectPreset);
-    presetSelect.addEventListener("change", (e) => applyProjectPresetByName(e.target.value));
-    btnDeletePreset.addEventListener("click", deleteSelectedPreset);
+    zoomSlider.addEventListener("input", (ev) => {
+      ev.stopPropagation();
+      setCameraZoom(parseFloat(zoomSlider.value));
+    });
 
-    tabBtnPhoto.addEventListener("click", () => switchTab("photoTab"));
-    tabBtnEdit.addEventListener("click", () => {
-      if (!editingId && previewId) {
-        openEditForPhoto(previewId, true);
-        return;
+    document.addEventListener("fullscreenchange", () => {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!fsEl && isFullscreenPhoto) {
+        isFullscreenPhoto = false;
+        cameraStage.classList.remove("fullscreen-mode");
       }
-      refreshEditTabState();
-      switchTab("editTab");
+      syncFullscreenButtonLabel();
     });
 
-    btnFinishEdit.addEventListener("click", () => {
-      const idx = photos.findIndex((p) => p.id === editingId);
-      editingId = null;
-      highlightThumbCards();
-      switchTab("photoTab");
-      schedulePersistPhotosToIDB(true);
-      camStatus.textContent = idx !== -1
-        ? `已完成第 ${idx + 1} 張照片編輯，已回到「拍照輸入欄位」。`
-        : "已完成編輯，已回到「拍照輸入欄位」。";
-    });
-
-    btnToggleAll.addEventListener("click", () => {
-      if (photos.length === 0) {
-        camStatus.textContent = "目前沒有照片可全選。";
-        return;
-      }
-      const allSelected = photos.every((p) => p.selected);
-      photos.forEach((p) => {
-        p.selected = !allSelected;
-      });
-      renderGallery();
-      schedulePersistPhotosToIDB(false);
-      camStatus.textContent = allSelected ? "已取消全部勾選。" : `已全選共 ${photos.length} 張照片。`;
-    });
-
-    galleryInput.addEventListener("change", async (e) => {
-      await handleFilesAdded(e.target.files, "照片圖庫");
+    galleryInput.addEventListener("change", (ev) => {
+      handleGalleryFiles(ev.target.files);
       galleryInput.value = "";
     });
+    btnToggleAll.addEventListener("click", toggleSelectAll);
+    btnSavePhoto.addEventListener("click", saveSelectedPhotosToAlbum);
+    btnClearList.addEventListener("click", clearAllPhotos);
 
+    // 點預覽框：鏡頭開啟時觸發對焦；未開鏡頭時切換下一張已拍照片
     cameraStage.addEventListener("click", (ev) => {
       if (isCameraLive) {
         triggerTapFocus(ev.clientX, ev.clientY);
@@ -3427,60 +3655,52 @@
       const nextIdx = (curIdx + 1) % photos.length;
       previewId = photos[nextIdx].id;
       refreshPreviewBoard();
+      renderGallery();
       schedulePersistPhotosToIDB(false);
     });
 
-    btnClearList.addEventListener("click", () => {
-      stopLiveCamera(false);
-      photos = [];
-      previewId = null;
-      editingId = null;
-      renderGallery();
-      refreshEditTabState();
-      switchTab("photoTab");
-      schedulePersistPhotosToIDB(true);
-      camStatus.textContent = "已清空照片清單與本機暫存。";
-    });
-
-    function handleFullscreenChange() {
-      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-      if (!fsEl && isFullscreenPhoto) {
-        isFullscreenPhoto = false;
-        cameraStage.classList.remove("fullscreen-mode");
-      }
-      syncFullscreenButtonLabel();
-    }
-
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
-
-    Object.values(pEls).forEach((el) => {
-      if (el.readOnly) return;
-      const handler = () => {
-        syncOtherInputVisibility(pEls.status, pEls.statusOther);
-        updateNamingPreview();
+    // 「拍照輸入欄位」變更
+    [pEls.project, pEls.builder, pEls.contractor, pEls.item, pEls.location, pEls.inspector, pEls.witness, pEls.statusOther].forEach((el) => {
+      el.addEventListener("input", () => {
         if (isCameraLive || !previewId) {
           refreshPreviewBoard();
         }
-      };
-      el.addEventListener("input", handler);
-      el.addEventListener("change", handler);
+        updateNamingPreview();
+      });
     });
 
-    Object.values(eEls).forEach((el) => {
-      if (el.readOnly) return;
-      el.addEventListener("input", onEditFieldChange);
-      el.addEventListener("change", onEditFieldChange);
+    pEls.status.addEventListener("change", () => {
+      syncOtherInputVisibility(pEls.status, pEls.statusOther);
+      if (isCameraLive || !previewId) {
+        refreshPreviewBoard();
+      }
+      updateNamingPreview();
     });
 
-    window.addEventListener("pagehide", () => {
-      stopLiveCamera(false);
-      persistPhotosNowToIDB();
+    pEls.bgMode.addEventListener("change", () => {
+      if (isCameraLive || !previewId) {
+        refreshPreviewBoard();
+      }
     });
 
+    // 「編輯照片」變更
+    [eEls.project, eEls.builder, eEls.contractor, eEls.item, eEls.location, eEls.inspector, eEls.witness, eEls.statusOther].forEach((el) => {
+      el.addEventListener("input", syncEditFormToSelectedPhoto);
+    });
+
+    eEls.status.addEventListener("change", () => {
+      syncOtherInputVisibility(eEls.status, eEls.statusOther);
+      syncEditFormToSelectedPhoto();
+    });
+
+    eEls.bgMode.addEventListener("change", syncEditFormToSelectedPhoto);
+
+    window.addEventListener("beforeunload", () => stopLiveCamera(false));
+
+    // 初始化
     try {
       const savedRule = localStorage.getItem(NAMING_RULE_STORAGE_KEY);
-      if (savedRule && Array.from(namingRuleSelect.options).some((o) => o.value === savedRule)) {
+      if (savedRule && namingRuleSelect.querySelector(`option[value="${savedRule}"]`)) {
         namingRuleSelect.value = savedRule;
       }
     } catch (_) {}
