@@ -835,6 +835,7 @@
         <div class="preset-controls">
           <select id="presetSelect">
             <option value="">— 選擇已儲存的專案白板 —</option>
+            <option value="__NEW__">＋ 新增專案白板</option>
           </select>
           <button type="button" class="btn-save" id="btnSavePreset">儲存專案白板</button>
           <button type="button" class="btn-danger-soft" id="btnDeletePreset">刪除樣本</button>
@@ -965,6 +966,7 @@
 
   <script>
     const PRESET_STORAGE_KEY = "eng_board_project_presets_v1";
+    const NEW_PRESET_OPTION_VALUE = "__NEW__";
 
     const boardPreview = document.getElementById("boardPreview");
     const btnStartCamera = document.getElementById("btnStartCamera");
@@ -1066,6 +1068,284 @@
     let supportsPointsOfInterest = false;
     let availableFocusModes = [];
 
+    /* ================= EXIF 讀取與寫入輔助（純前端 JPEG APP1） ================= */
+    function formatExifDateTime(dateObj = new Date()) {
+      const p = (n) => String(n).padStart(2, "0");
+      return `${dateObj.getFullYear()}:${p(dateObj.getMonth() + 1)}:${p(dateObj.getDate())} ${p(dateObj.getHours())}:${p(dateObj.getMinutes())}:${p(dateObj.getSeconds())}`;
+    }
+
+    function extractRawExifApp1FromBuffer(arrayBuffer) {
+      try {
+        const view = new DataView(arrayBuffer);
+        if (view.byteLength < 4 || view.getUint16(0, false) !== 0xffd8) return null;
+        let offset = 2;
+        while (offset + 4 <= view.byteLength) {
+          const marker = view.getUint16(offset, false);
+          offset += 2;
+          if (marker === 0xffda || marker === 0xffd9) break;
+          if ((marker & 0xff00) !== 0xff00) break;
+          const segLen = view.getUint16(offset, false);
+          if (segLen < 2 || offset + segLen > view.byteLength) break;
+          if (marker === 0xffe1 && segLen >= 8) {
+            const headerStr = String.fromCharCode(
+              view.getUint8(offset + 2),
+              view.getUint8(offset + 3),
+              view.getUint8(offset + 4),
+              view.getUint8(offset + 5)
+            );
+            if (headerStr === "Exif") {
+              return new Uint8Array(arrayBuffer.slice(offset - 2, offset + segLen));
+            }
+          }
+          offset += segLen;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function extractRawExifApp1FromDataUrl(dataUrl) {
+      try {
+        if (!dataUrl || !dataUrl.startsWith("data:image/jpeg")) return null;
+        const base64 = dataUrl.split(",")[1] || "";
+        const bin = atob(base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return extractRawExifApp1FromBuffer(bytes.buffer);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function encodeAsciiBytes(str) {
+      const s = String(str || "") + "\0";
+      const arr = new Uint8Array(s.length);
+      for (let i = 0; i < s.length; i++) arr[i] = s.charCodeAt(i) & 0x7f;
+      return arr;
+    }
+
+    function floatToRational(val, denom = 1000) {
+      const n = Math.max(0, Math.round(Number(val) * denom));
+      return [n, denom];
+    }
+
+    function buildGeneratedExifApp1(meta = {}) {
+      const dtStr = meta.dateTimeStr || formatExifDateTime(new Date());
+      const asciiDt = encodeAsciiBytes(dtStr);
+      const asciiSoftware = encodeAsciiBytes("Engineering Inspection Board Web");
+
+      const exifEntries = [];
+      exifEntries.push({ tag: 0x9003, type: 2, count: asciiDt.length, data: asciiDt });
+      exifEntries.push({ tag: 0x9004, type: 2, count: asciiDt.length, data: asciiDt });
+
+      if (typeof meta.digitalZoom === "number" && isFinite(meta.digitalZoom) && meta.digitalZoom > 0) {
+        const [num, den] = floatToRational(meta.digitalZoom, 100);
+        const buf = new Uint8Array(8);
+        const dv = new DataView(buf.buffer);
+        dv.setUint32(0, num, true);
+        dv.setUint32(4, den, true);
+        exifEntries.push({ tag: 0xa404, type: 5, count: 1, data: buf });
+      }
+
+      if (typeof meta.iso === "number" && isFinite(meta.iso) && meta.iso > 0) {
+        const buf = new Uint8Array(4);
+        const dv = new DataView(buf.buffer);
+        dv.setUint16(0, Math.min(65535, Math.round(meta.iso)), true);
+        exifEntries.push({ tag: 0x8827, type: 3, count: 1, data: buf });
+      }
+
+      if (typeof meta.exposureTime === "number" && isFinite(meta.exposureTime) && meta.exposureTime > 0) {
+        const buf = new Uint8Array(8);
+        const dv = new DataView(buf.buffer);
+        if (meta.exposureTime < 1) {
+          const denom = Math.max(1, Math.round(1 / meta.exposureTime));
+          dv.setUint32(0, 1, true);
+          dv.setUint32(4, denom, true);
+        } else {
+          const [num, den] = floatToRational(meta.exposureTime, 100);
+          dv.setUint32(0, num, true);
+          dv.setUint32(4, den, true);
+        }
+        exifEntries.push({ tag: 0x829a, type: 5, count: 1, data: buf });
+      }
+
+      if (typeof meta.focalLength === "number" && isFinite(meta.focalLength) && meta.focalLength > 0) {
+        const [num, den] = floatToRational(meta.focalLength, 100);
+        const buf = new Uint8Array(8);
+        const dv = new DataView(buf.buffer);
+        dv.setUint32(0, num, true);
+        dv.setUint32(4, den, true);
+        exifEntries.push({ tag: 0x920a, type: 5, count: 1, data: buf });
+      }
+
+      if (typeof meta.whiteBalanceMode === "string" && meta.whiteBalanceMode.length > 0) {
+        const wbVal = meta.whiteBalanceMode === "manual" ? 1 : 0;
+        const buf = new Uint8Array(4);
+        const dv = new DataView(buf.buffer);
+        dv.setUint16(0, wbVal, true);
+        exifEntries.push({ tag: 0xa403, type: 3, count: 1, data: buf });
+      }
+
+      if (typeof meta.exposureMode === "string" && meta.exposureMode.length > 0) {
+        const expVal = meta.exposureMode === "manual" ? 1 : 0;
+        const buf = new Uint8Array(4);
+        const dv = new DataView(buf.buffer);
+        dv.setUint16(0, expVal, true);
+        exifEntries.push({ tag: 0xa402, type: 3, count: 1, data: buf });
+      }
+
+      const exifCount = exifEntries.length;
+      const exifIfdSize = 2 + exifCount * 12 + 4;
+      let exifExtraBytes = 0;
+      exifEntries.forEach((e) => {
+        const byteLen = e.type === 3 ? e.count * 2 : e.type === 5 ? e.count * 8 : e.data.length;
+        if (byteLen > 4) exifExtraBytes += byteLen + (byteLen % 2);
+      });
+      const exifTotalSize = exifIfdSize + exifExtraBytes;
+
+      const ifd0Count = 2;
+      const tiffHeaderSize = 8;
+      const ifd0Size = 2 + ifd0Count * 12 + 4;
+      const exifIfdOffset = tiffHeaderSize + ifd0Size;
+      const softwareOffset = exifIfdOffset + exifTotalSize;
+      const softwarePaddedLen = asciiSoftware.length + (asciiSoftware.length % 2);
+      const tiffTotalSize = softwareOffset + softwarePaddedLen;
+
+      const tiffBuf = new Uint8Array(tiffTotalSize);
+      const dv = new DataView(tiffBuf.buffer);
+
+      tiffBuf[0] = 0x49;
+      tiffBuf[1] = 0x49;
+      dv.setUint16(2, 42, true);
+      dv.setUint32(4, 8, true);
+
+      let p = 8;
+      dv.setUint16(p, ifd0Count, true);
+      p += 2;
+
+      dv.setUint16(p, 0x0131, true);
+      dv.setUint16(p + 2, 2, true);
+      dv.setUint32(p + 4, asciiSoftware.length, true);
+      dv.setUint32(p + 8, softwareOffset, true);
+      p += 12;
+
+      dv.setUint16(p, 0x8769, true);
+      dv.setUint16(p + 2, 4, true);
+      dv.setUint32(p + 4, 1, true);
+      dv.setUint32(p + 8, exifIfdOffset, true);
+      p += 12;
+
+      dv.setUint32(p, 0, true);
+
+      let ep = exifIfdOffset;
+      let eDataCursor = exifIfdOffset + exifIfdSize;
+      dv.setUint16(ep, exifCount, true);
+      ep += 2;
+
+      exifEntries.forEach((entry) => {
+        const byteLen = entry.type === 3 ? entry.count * 2 : entry.type === 5 ? entry.count * 8 : entry.data.length;
+        dv.setUint16(ep, entry.tag, true);
+        dv.setUint16(ep + 2, entry.type, true);
+        dv.setUint32(ep + 4, entry.count, true);
+        if (byteLen <= 4) {
+          for (let i = 0; i < entry.data.length && i < 4; i++) {
+            tiffBuf[ep + 8 + i] = entry.data[i];
+          }
+        } else {
+          dv.setUint32(ep + 8, eDataCursor, true);
+          tiffBuf.set(entry.data, eDataCursor);
+          eDataCursor += byteLen + (byteLen % 2);
+        }
+        ep += 12;
+      });
+
+      dv.setUint32(ep, 0, true);
+      tiffBuf.set(asciiSoftware, softwareOffset);
+
+      const exifHeader = new Uint8Array([0x45, 0x78, 0x69, 0x66, 0x00, 0x00]);
+      const payloadLen = exifHeader.length + tiffBuf.length;
+      const segTotalLen = 2 + 2 + payloadLen;
+      const app1 = new Uint8Array(segTotalLen);
+      const app1Dv = new DataView(app1.buffer);
+      app1Dv.setUint16(0, 0xffe1, false);
+      app1Dv.setUint16(2, 2 + payloadLen, false);
+      app1.set(exifHeader, 4);
+      app1.set(tiffBuf, 4 + exifHeader.length);
+      return app1;
+    }
+
+    function injectExifIntoJpegDataUrl(jpegDataUrl, app1Bytes) {
+      if (!app1Bytes || !jpegDataUrl || !jpegDataUrl.startsWith("data:image/jpeg")) return jpegDataUrl;
+      try {
+        const base64 = jpegDataUrl.split(",")[1] || "";
+        const bin = atob(base64);
+        const src = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) src[i] = bin.charCodeAt(i);
+        if (src.length < 4 || src[0] !== 0xff || src[1] !== 0xd8) return jpegDataUrl;
+
+        let pos = 2;
+        const segments = [];
+        while (pos + 4 <= src.length) {
+          const marker = (src[pos] << 8) | src[pos + 1];
+          if (marker === 0xffda || marker === 0xffd9) break;
+          if ((marker & 0xff00) !== 0xff00) break;
+          const segLen = (src[pos + 2] << 8) | src[pos + 3];
+          if (segLen < 2 || pos + 2 + segLen > src.length) break;
+          if (marker !== 0xffe1) {
+            segments.push(src.subarray(pos, pos + 2 + segLen));
+          }
+          pos += 2 + segLen;
+        }
+        const rest = src.subarray(pos);
+
+        const totalLen = 2 + app1Bytes.length + segments.reduce((s, a) => s + a.length, 0) + rest.length;
+        const out = new Uint8Array(totalLen);
+        let wp = 0;
+        out[wp++] = 0xff;
+        out[wp++] = 0xd8;
+        out.set(app1Bytes, wp);
+        wp += app1Bytes.length;
+        segments.forEach((seg) => {
+          out.set(seg, wp);
+          wp += seg.length;
+        });
+        out.set(rest, wp);
+
+        let outBin = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < out.length; i += chunk) {
+          outBin += String.fromCharCode.apply(null, out.subarray(i, i + chunk));
+        }
+        return "data:image/jpeg;base64," + btoa(outBin);
+      } catch (_) {
+        return jpegDataUrl;
+      }
+    }
+
+    function readCameraSettingsSnapshot(stream, zoomVal) {
+      const snap = {
+        dateTimeStr: formatExifDateTime(new Date()),
+        digitalZoom: Number(zoomVal) || 1,
+        iso: null,
+        exposureTime: null,
+        focalLength: null,
+        whiteBalanceMode: null,
+        exposureMode: null,
+      };
+      try {
+        const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+        if (track && typeof track.getSettings === "function") {
+          const s = track.getSettings() || {};
+          if (typeof s.iso === "number") snap.iso = s.iso;
+          if (typeof s.exposureTime === "number") snap.exposureTime = s.exposureTime;
+          if (typeof s.focalLength === "number") snap.focalLength = s.focalLength;
+          if (typeof s.whiteBalanceMode === "string") snap.whiteBalanceMode = s.whiteBalanceMode;
+          if (typeof s.exposureMode === "string") snap.exposureMode = s.exposureMode;
+          if (typeof s.zoom === "number" && s.zoom > 0) snap.digitalZoom = s.zoom;
+        }
+      } catch (_) {}
+      return snap;
+    }
+
     function configureCameraCapabilities(stream) {
       hardwareZoomSupported = false;
       zoomMin = 1;
@@ -1166,7 +1446,6 @@
           try {
             await track.applyConstraints({ advanced: [adv] });
             appliedHardwareFocus = true;
-            // 若支援 single-shot，短暫後切回 continuous 方便後續持續自動對焦
             if (adv.focusMode === "single-shot" && availableFocusModes.includes("continuous")) {
               setTimeout(async () => {
                 if (!isCameraLive || !cameraStream) return;
@@ -1279,18 +1558,49 @@
     function refreshPresetDropdown(selectedName = "") {
       const map = loadPresetsMap();
       const names = Object.keys(map);
-      presetSelect.innerHTML = '<option value="">— 選擇已儲存的專案白板 —</option>';
+      presetSelect.innerHTML = "";
+
+      const defaultOpt = document.createElement("option");
+      defaultOpt.value = "";
+      defaultOpt.textContent = "— 選擇已儲存的專案白板 —";
+      presetSelect.appendChild(defaultOpt);
+
+      const newOpt = document.createElement("option");
+      newOpt.value = NEW_PRESET_OPTION_VALUE;
+      newOpt.textContent = "＋ 新增專案白板";
+      presetSelect.appendChild(newOpt);
+
       names.forEach((name) => {
         const opt = document.createElement("option");
         opt.value = name;
         opt.textContent = name;
         presetSelect.appendChild(opt);
       });
+
       if (selectedName && map[selectedName]) {
         presetSelect.value = selectedName;
       } else {
         presetSelect.value = "";
       }
+    }
+
+    function startNewProjectPresetForm() {
+      pEls.project.value = "";
+      pEls.builder.value = "";
+      pEls.contractor.value = "";
+      pEls.item.value = "";
+      pEls.location.value = "";
+      pEls.inspector.value = "";
+      pEls.witness.value = "";
+      pEls.time.value = nowTimeStr();
+      pEls.status.value = "施工前";
+      pEls.statusOther.value = "";
+      pEls.bgMode.value = "semi";
+      syncOtherInputVisibility(pEls.status, pEls.statusOther);
+
+      refreshPreviewBoard();
+      pEls.project.focus();
+      camStatus.textContent = "已建立空白專案白板欄位，請輸入「工程名稱」與資料後按「儲存專案白板」。";
     }
 
     function saveCurrentProjectPreset() {
@@ -1317,13 +1627,17 @@
       camStatus.textContent = `已儲存專案白板樣本：「${name}」。`;
     }
 
-    function applyProjectPresetByName(name) {
-      if (!name) return;
+    function applyProjectPresetByName(val) {
+      if (!val) return;
+      if (val === NEW_PRESET_OPTION_VALUE) {
+        startNewProjectPresetForm();
+        return;
+      }
       const map = loadPresetsMap();
-      const data = map[name];
+      const data = map[val];
       if (!data) return;
 
-      pEls.project.value = data.project || name;
+      pEls.project.value = data.project || val;
       pEls.builder.value = data.builder || "";
       pEls.contractor.value = data.contractor || "";
       pEls.item.value = data.item || "";
@@ -1336,12 +1650,12 @@
       syncOtherInputVisibility(pEls.status, pEls.statusOther);
 
       refreshPreviewBoard();
-      camStatus.textContent = `已載入專案白板樣本：「${name}」。`;
+      camStatus.textContent = `已載入專案白板樣本：「${val}」。`;
     }
 
     function deleteSelectedPreset() {
       const name = presetSelect.value;
-      if (!name) {
+      if (!name || name === NEW_PRESET_OPTION_VALUE) {
         camStatus.textContent = "請先從下拉選單選擇要刪除的專案白板樣本。";
         return;
       }
@@ -1523,8 +1837,12 @@
         return;
       }
 
+      const nowObj = new Date();
       const stamp = nowTimeStr();
       pEls.time.value = stamp;
+      const camMeta = readCameraSettingsSnapshot(cameraStream, currentZoom);
+      camMeta.dateTimeStr = formatExifDateTime(nowObj);
+      const exifApp1 = buildGeneratedExifApp1(camMeta);
 
       const w = liveVideo.videoWidth;
       const h = liveVideo.videoHeight;
@@ -1544,7 +1862,8 @@
         ctx.drawImage(liveVideo, 0, 0, w, h);
       }
 
-      const dataUrl = saveCanvas.toDataURL("image/jpeg", 0.98);
+      const rawDataUrl = saveCanvas.toDataURL("image/jpeg", 0.98);
+      const dataUrl = injectExifIntoJpegDataUrl(rawDataUrl, exifApp1);
 
       const snapshotBoard = {
         project: pEls.project.value,
@@ -1563,13 +1882,14 @@
       photos.push({
         id: newId,
         src: dataUrl,
+        exifApp1,
         timeStr: stamp,
         selected: false,
         board: Object.assign({}, snapshotBoard),
       });
 
       renderGallery();
-      camStatus.textContent = `已拍下第 ${photos.length} 張照片（${stamp}），鏡頭持續預覽中；要看或改單張可按「關閉鏡頭」或點下方縮圖。`;
+      camStatus.textContent = `已拍下第 ${photos.length} 張照片（${stamp}，含 EXIF 資訊），鏡頭持續預覽中。`;
     }
 
     function updateSelectedCount() {
@@ -1954,7 +2274,9 @@
             curY += rh;
           });
 
-          resolve(saveCanvas.toDataURL("image/jpeg", 0.98));
+          const mergedRaw = saveCanvas.toDataURL("image/jpeg", 0.98);
+          const exifBytes = photoObj.exifApp1 || extractRawExifApp1FromDataUrl(photoObj.src) || buildGeneratedExifApp1({ dateTimeStr: formatExifDateTime(new Date()), digitalZoom: 1 });
+          resolve(injectExifIntoJpegDataUrl(mergedRaw, exifBytes));
         };
         img.src = photoObj.src;
       });
@@ -1981,7 +2303,7 @@
             files,
             title: "工程查驗照片",
           });
-          camStatus.textContent = `已開啟系統分享／儲存選單（共 ${files.length} 張），每張皆套用各自獨立小白板。`;
+          camStatus.textContent = `已開啟系統分享／儲存選單（共 ${files.length} 張），每張皆套用各自獨立小白板與 EXIF。`;
           return;
         }
       } catch (_) {}
@@ -2022,6 +2344,12 @@
 
       let lastAddedId = null;
       for (const file of files) {
+        let origExifApp1 = null;
+        try {
+          const buf = await file.arrayBuffer();
+          origExifApp1 = extractRawExifApp1FromBuffer(buf);
+        } catch (_) {}
+
         const dataUrl = await new Promise((resolve) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);
@@ -2031,6 +2359,7 @@
         photos.push({
           id: newId,
           src: dataUrl,
+          exifApp1: origExifApp1,
           timeStr: stamp,
           selected: false,
           board: Object.assign({}, snapshotBoard),
@@ -2043,7 +2372,7 @@
       }
       renderGallery();
       refreshPreviewBoard();
-      camStatus.textContent = `已從「${sourceLabel}」加入 ${files.length} 張照片（共 ${photos.length} 張）。「拍照輸入欄位」仍供下次拍照用；要改單張請點縮圖切至「編輯照片」。`;
+      camStatus.textContent = `已從「${sourceLabel}」加入 ${files.length} 張照片（共 ${photos.length} 張），原圖 EXIF 已保留。`;
     }
 
     // 縮放控制列事件
