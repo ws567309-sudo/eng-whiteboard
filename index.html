@@ -3356,313 +3356,121 @@
     }
 
     /* 2. 匯出查驗清冊每頁 6 張（真實 .xlsx OpenXML 封包，內嵌 JPEG 圖片，採 2 欄 × 3 列照片＋下方留白「備註：」儲存格排版） */
-    function buildXlsxBlobFromSixPerPage(rawProj, items) {
-      const encoder = new TextEncoder();
+    function buildExcelHtmlTableBlob(rawProj, items) {
       const perPage = 6;
       const totalPages = Math.ceil(items.length / perPage);
-
-      const rowsPerPage = 11;
-      const rowXmlList = [];
-      const mergeCells = [];
-      const anchors = [];
-
-      const colWidths = [10.6, 26.66, 1.8, 10.6, 26.66];
-      const photoBoxWidthPx = 315;
-      const photoBoxHeightPx = 236;
-      const emuPerPx = 9525;
-
-      function cellXml(colIdx, rowOneBased, val, styleIdx, type = "s") {
-        const ref = `${excelColName(colIdx)}${rowOneBased}`;
-        if (val === "" || val == null) {
-          return `<c r="${ref}" s="${styleIdx}"/>`;
-        }
-        if (type === "n") {
-          return `<c r="${ref}" s="${styleIdx}"><v>${Number(val)}</v></c>`;
-        }
-        return `<c r="${ref}" s="${styleIdx}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(val)}</t></is></c>`;
-      }
-
-      function fitPhotoBox(natW, natH, boxW, boxH) {
-        const w = (natW && natH) ? natW : boxW;
-        const h = (natW && natH) ? natH : boxH;
-        const scale = Math.min(boxW / w, boxH / h);
-        const drawW = Math.max(60, Math.round(w * scale));
-        const drawH = Math.max(60, Math.round(h * scale));
-        const padX = Math.max(0, Math.round((boxW - drawW) / 2));
-        const padY = Math.max(0, Math.round((boxH - drawH) / 2));
-        return { drawW, drawH, padX, padY };
-      }
+      let tablesHtml = "";
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
         const slice = items.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
-        const pageStartRow = pageIdx * rowsPerPage + 1;
+        const pageBreakStyle = pageIdx > 0 ? "page-break-before: always;" : "";
 
-        const titleRow = pageStartRow;
-        mergeCells.push(`A${titleRow}:D${titleRow}`);
-        const titleCells = [
-          cellXml(0, titleRow, `${rawProj} — 工程查驗清冊（每頁6張）`, 1),
-          cellXml(1, titleRow, "", 1),
-          cellXml(2, titleRow, "", 1),
-          cellXml(3, titleRow, "", 1),
-          cellXml(4, titleRow, `第${pageIdx + 1}頁 / 共${totalPages}頁`, 2),
-        ];
-        rowXmlList.push(`<row r="${titleRow}" ht="24" customHeight="1">${titleCells.join("")}</row>`);
-
-        const topGapRow = pageStartRow + 1;
-        rowXmlList.push(`<row r="${topGapRow}" ht="4" customHeight="1">${cellXml(0, topGapRow, "", 0)}</row>`);
+        let rowsHtml = `
+          <tr style="height:30px;background:#1e3a8a;color:#ffffff;font-weight:bold;">
+            <td colspan="4" style="border:1px solid #1e3a8a;padding:6px 8px;font-size:11pt;text-align:left;">
+              ${xmlEscape(rawProj)} — 工程查驗清冊（每頁6張）
+            </td>
+            <td style="border:1px solid #1e3a8a;padding:6px 8px;font-size:10pt;text-align:right;">
+              第${pageIdx + 1}頁 / 共${totalPages}頁
+            </td>
+          </tr>
+          <tr style="height:6px;"><td colspan="5"></td></tr>
+        `;
 
         for (let rIdx = 0; rIdx < 3; rIdx++) {
           const leftIt = slice[rIdx * 2] || null;
           const rightIt = slice[rIdx * 2 + 1] || null;
           if (!leftIt && !rightIt) continue;
 
-          const baseRow = pageStartRow + 2 + rIdx * 3;
-          const headRow = baseRow;
-          const photoRow = baseRow + 1;
-          const remarkRow = baseRow + 2;
-
-          mergeCells.push(`A${headRow}:B${headRow}`);
-          mergeCells.push(`D${headRow}:E${headRow}`);
-          const hCells = [];
-          if (leftIt) {
-            hCells.push(
-              cellXml(0, headRow, `#${leftIt.index} ${leftIt.status}`, 3),
-              cellXml(1, headRow, "", 3)
-            );
-          } else {
-            hCells.push(cellXml(0, headRow, "", 0), cellXml(1, headRow, "", 0));
-          }
-          hCells.push(cellXml(2, headRow, "", 0));
-          if (rightIt) {
-            hCells.push(
-              cellXml(3, headRow, `#${rightIt.index} ${rightIt.status}`, 3),
-              cellXml(4, headRow, "", 3)
-            );
-          } else {
-            hCells.push(cellXml(3, headRow, "", 0), cellXml(4, headRow, "", 0));
-          }
-          rowXmlList.push(`<row r="${headRow}" ht="20.05" customHeight="1">${hCells.join("")}</row>`);
-
-          mergeCells.push(`A${photoRow}:B${photoRow}`);
-          mergeCells.push(`D${photoRow}:E${photoRow}`);
-          const pCells = [
-            cellXml(0, photoRow, "", 5),
-            cellXml(1, photoRow, "", 5),
-            cellXml(2, photoRow, "", 0),
-            cellXml(3, photoRow, "", 5),
-            cellXml(4, photoRow, "", 5),
-          ];
-          rowXmlList.push(`<row r="${photoRow}" ht="177" customHeight="1">${pCells.join("")}</row>`);
-
-          if (leftIt) {
-            const box = fitPhotoBox(leftIt.imgWidth, leftIt.imgHeight, photoBoxWidthPx, photoBoxHeightPx);
-            anchors.push({
-              mediaIndex: leftIt.mediaIndex,
-              name: `Photo_${leftIt.index}`,
-              fromCol: 0,
-              fromColOff: Math.round(box.padX * emuPerPx),
-              fromRow: photoRow - 1,
-              fromRowOff: Math.round(box.padY * emuPerPx),
-              cx: Math.round(box.drawW * emuPerPx),
-              cy: Math.round(box.drawH * emuPerPx),
-            });
-          }
-
-          if (rightIt) {
-            const box = fitPhotoBox(rightIt.imgWidth, rightIt.imgHeight, photoBoxWidthPx, photoBoxHeightPx);
-            anchors.push({
-              mediaIndex: rightIt.mediaIndex,
-              name: `Photo_${rightIt.index}`,
-              fromCol: 3,
-              fromColOff: Math.round(box.padX * emuPerPx),
-              fromRow: photoRow - 1,
-              fromRowOff: Math.round(box.padY * emuPerPx),
-              cx: Math.round(box.drawW * emuPerPx),
-              cy: Math.round(box.drawH * emuPerPx),
-            });
-          }
-
-          mergeCells.push(`A${remarkRow}:B${remarkRow}`);
-          mergeCells.push(`D${remarkRow}:E${remarkRow}`);
-          const rCells = [
-            cellXml(0, remarkRow, "備註：", 6),
-            cellXml(1, remarkRow, "", 6),
-            cellXml(2, remarkRow, "", 0),
-            cellXml(3, remarkRow, "備註：", 6),
-            cellXml(4, remarkRow, "", 6),
-          ];
-          rowXmlList.push(`<row r="${remarkRow}" ht="31" customHeight="1">${rCells.join("")}</row>`);
+          rowsHtml += `
+            <tr style="height:24px;background:#1e3a8a;color:#ffffff;font-weight:bold;text-align:center;">
+              <td colspan="2" style="border:1px solid #cbd5e1;padding:4px 6px;">
+                ${leftIt ? xmlEscape(`#${leftIt.index} ${leftIt.status}`) : ""}
+              </td>
+              <td style="width:12px;"></td>
+              <td colspan="2" style="border:1px solid #cbd5e1;padding:4px 6px;">
+                ${rightIt ? xmlEscape(`#${rightIt.index} ${rightIt.status}`) : ""}
+              </td>
+            </tr>
+            <tr style="height:210px;background:#ffffff;text-align:center;vertical-align:middle;">
+              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px;width:290px;height:210px;">
+                ${leftIt ? `<img src="${leftIt.dataUrl}" width="270" height="195" style="width:270px;height:195px;object-fit:contain;" />` : ""}
+              </td>
+              <td style="width:12px;"></td>
+              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px;width:290px;height:210px;">
+                ${rightIt ? `<img src="${rightIt.dataUrl}" width="270" height="195" style="width:270px;height:195px;object-fit:contain;" />` : ""}
+              </td>
+            </tr>
+            <tr style="height:36px;background:#f8fafc;text-align:left;vertical-align:middle;font-weight:bold;">
+              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px 8px;">備註：</td>
+              <td style="width:12px;"></td>
+              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px 8px;">備註：</td>
+            </tr>
+          `;
         }
+
+        tablesHtml += `
+          <table cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-family:'Microsoft JhengHei',sans-serif;${pageBreakStyle}">
+            ${rowsHtml}
+          </table>
+        `;
       }
 
-      const colsXml = `<cols>` + colWidths.map((w, i) =>
-        `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`
-      ).join("") + `</cols>`;
+      const fullHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:x="urn:schemas-microsoft-com:office:excel"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+        </head>
+        <body>${tablesHtml}</body>
+        </html>
+      `;
 
-      const mergeXml = mergeCells.length > 0
-        ? `<mergeCells count="${mergeCells.length}">` + mergeCells.map((ref) => `<mergeCell ref="${ref}"/>`).join("") + `</mergeCells>`
-        : "";
-
-      const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
-           xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheetViews>
-    <sheetView showGridLines="1" workbookViewId="0"/>
-  </sheetViews>
-  <sheetFormatPr defaultRowHeight="14.6"/>
-  ${colsXml}
-  <sheetData>${rowXmlList.join("")}</sheetData>
-  ${mergeXml}
-  <pageMargins left="0.3" right="0.3" top="0.3" bottom="0.3" header="0.15" footer="0.15"/>
-  <pageSetup paperSize="9" orientation="portrait" fitToPage="1" fitToWidth="1" fitToHeight="${totalPages === 1 ? 1 : 0}"/>
-  <drawing r:id="rId1"/>
-</worksheet>`;
-
-      const sheetRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>
-</Relationships>`;
-
-      const drawingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
-          xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
-          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
-        anchors.map((anc, idx) => `
-  <xdr:oneCellAnchor>
-    <xdr:from>
-      <xdr:col>${anc.fromCol}</xdr:col>
-      <xdr:colOff>${anc.fromColOff}</xdr:colOff>
-      <xdr:row>${anc.fromRow}</xdr:row>
-      <xdr:rowOff>${anc.fromRowOff}</xdr:rowOff>
-    </xdr:from>
-    <xdr:ext cx="${anc.cx}" cy="${anc.cy}"/>
-    <xdr:pic>
-      <xdr:nvPicPr>
-        <xdr:cNvPr id="${idx + 2}" name="${xmlEscape(anc.name)}"/>
-        <xdr:cNvPicPr>
-          <a:picLocks noChangeAspect="1"/>
-        </xdr:cNvPicPr>
-      </xdr:nvPicPr>
-      <xdr:blipFill>
-        <a:blip xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" cstate="print" r:embed="rId${idx + 1}"/>
-        <a:stretch>
-          <a:fillRect/>
-        </a:stretch>
-      </xdr:blipFill>
-      <xdr:spPr>
-        <a:xfrm>
-          <a:off x="0" y="0"/>
-          <a:ext cx="${anc.cx}" cy="${anc.cy}"/>
-        </a:xfrm>
-        <a:prstGeom prst="rect">
-          <a:avLst/>
-        </a:prstGeom>
-      </xdr:spPr>
-    </xdr:pic>
-    <xdr:clientData/>
-  </xdr:oneCellAnchor>`).join("") + `
-</xdr:wsDr>`;
-
-      const drawingRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
-        anchors.map((anc, idx) => `
-  <Relationship Id="rId${idx + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${anc.mediaIndex + 1}.jpg"/>`).join("") + `
-</Relationships>`;
-
-      const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <fonts count="6">
-    <font><sz val="11"/><name val="Microsoft JhengHei"/><family val="2"/></font>
-    <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/><family val="2"/></font>
-    <font><sz val="10"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/><family val="2"/></font>
-    <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/><family val="2"/></font>
-    <font><sz val="9"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/><family val="2"/></font>
-    <font><b/><sz val="10"/><color rgb="FF0F172A"/><name val="Microsoft JhengHei"/><family val="2"/></font>
-  </fonts>
-  <fills count="4">
-    <fill><patternFill patternType="none"/></fill>
-    <fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
-  </fills>
-  <borders count="3">
-    <border><left/><right/><top/><bottom/></border>
-    <border>
-      <left><style>thin</style><color rgb="FFCBD5E1"/></left>
-      <right><style>thin</style><color rgb="FFCBD5E1"/></right>
-      <top><style>thin</style><color rgb="FFCBD5E1"/></top>
-      <bottom><style>thin</style><color rgb="FFCBD5E1"/></bottom>
-    </border>
-    <border>
-      <left/><right/><top/>
-      <bottom><style>medium</style><color rgb="FF1E3A8A"/></bottom>
-    </border>
-  </borders>
-  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="7">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf numFmtId="0" fontId="1" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="2" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
-    <xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-    <xf numFmtId="0" fontId="4" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-    <xf numFmtId="0" fontId="5" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
-  </cellXfs>
-</styleSheet>`;
-
-      const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
-          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheets>
-    <sheet name="工程查驗清冊_每頁6張" sheetId="1" r:id="rId1"/>
-  </sheets>
-</workbook>`;
-
-      const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-</Relationships>`;
-
-      const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-</Relationships>`;
-
-      const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Default Extension="jpg" ContentType="image/jpeg"/>
-  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-  <Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-drawingml.drawing+xml"/>
-</Types>`;
-
-      const zipEntries = [
-        { path: "[Content_Types].xml", data: encoder.encode(contentTypesXml) },
-        { path: "_rels/.rels", data: encoder.encode(rootRelsXml) },
-        { path: "xl/workbook.xml", data: encoder.encode(workbookXml) },
-        { path: "xl/_rels/workbook.xml.rels", data: encoder.encode(workbookRelsXml) },
-        { path: "xl/styles.xml", data: encoder.encode(stylesXml) },
-        { path: "xl/worksheets/sheet1.xml", data: encoder.encode(sheetXml) },
-        { path: "xl/worksheets/_rels/sheet1.xml.rels", data: encoder.encode(sheetRelsXml) },
-        { path: "xl/drawings/drawing1.xml", data: encoder.encode(drawingXml) },
-        { path: "xl/drawings/_rels/drawing1.xml.rels", data: encoder.encode(drawingRelsXml) },
-      ];
-
-      items.forEach((it) => {
-        zipEntries.push({
-          path: `xl/media/image${it.mediaIndex + 1}.jpg`,
-          data: it.jpgBytes,
-        });
+      return new Blob(["\uFEFF" + fullHtml], {
+        type: "application/vnd.ms-excel;charset=utf-8",
       });
+    }
 
-      const rawZip = buildZipBlob(zipEntries);
-      return new Blob([rawZip], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
+    async function exportExcelSixPerPage() {
+      if (isBusyExporting) return;
+      const targets = getTargetPhotosForExport();
+      if (targets.length === 0) {
+        camStatus.textContent = "目前清單沒有照片可匯出查驗清冊，請先拍照或從照片圖庫加入。";
+        return;
+      }
+
+      isBusyExporting = true;
+      camStatus.textContent = `正在產生查驗清冊（每頁 6 張，共 ${targets.length} 張），請稍候...`;
+
+      try {
+        const usedNames = new Set();
+        const items = [];
+        for (let i = 0; i < targets.length; i++) {
+          const p = targets[i];
+          const dataUrl = await compositePhotoWithBoard(p, 0.88, 900);
+          const fileName = buildFormattedPhotoFilename(p.board, p.timeStr, i + 1, usedNames);
+          items.push({
+            index: i + 1,
+            dataUrl,
+            fileName,
+            status: getResolvedStatusText(p.board.status, p.board.statusOther),
+          });
+        }
+
+        const rawProj = String(targets[0].board.project || "").trim() || "工程查驗清冊";
+        const xlsBlob = buildExcelHtmlTableBlob(rawProj, items);
+        const { dateTimePart } = parseCompactDateAndTime(nowTimeStr());
+        const projPrefix = sanitizeFileSegment(rawProj, 20) || "工程查驗";
+        const xlsFilename = `${projPrefix}_工程查驗清冊_每頁6張_${dateTimePart}.xls`;
+
+        triggerBlobDownload(xlsBlob, xlsFilename);
+        camStatus.textContent = `已匯出「${xlsFilename}」（每頁 6 張 2×3 格子＋留白備註欄，可直接以 Excel 開啟）。`;
+      } catch (err) {
+        camStatus.textContent = `查驗清冊匯出失敗：${err && err.message ? err.message : "請重試"}`;
+      } finally {
+        isBusyExporting = false;
+      }
     }
     
     async function exportExcelSixPerPage() {
