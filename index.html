@@ -3177,7 +3177,6 @@
 
       const rowsXml = [];
       const mergesXml = [];
-      const rowBreaksXml = [];
       const drawings = [];
 
       let currentRow = 1;
@@ -3284,10 +3283,6 @@
           rowsXml.push(`<row r="${currentRow}" ht="6" customHeight="1">${excelBlankCell(`A${currentRow}`, 0)}</row>`);
           currentRow++;
         }
-
-        if (pageIdx < totalPages - 1) {
-          rowBreaksXml.push(`<brk id="${currentRow - 1}" min="0" max="16383" man="1" pt="0"/>`);
-        }
       }
 
       const zipEntries = [];
@@ -3372,7 +3367,7 @@
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <sheetViews>
-    <sheetView view="pageLayout" workbookViewId="0"/>
+    <sheetView view="normal" workbookViewId="0"/>
   </sheetViews>
   <sheetFormatPr defaultRowHeight="18"/>
   <cols>
@@ -3386,7 +3381,6 @@
     ${rowsXml.join("\n    ")}
   </sheetData>
   ${mergesXml.length > 0 ? `<mergeCells count="${mergesXml.length}">${mergesXml.join("")}</mergeCells>` : ""}
-  ${rowBreaksXml.length > 0 ? `<rowBreaks count="${rowBreaksXml.length}" manualBreakCount="${rowBreaksXml.length}">${rowBreaksXml.join("")}</rowBreaks>` : ""}
   <pageMargins left="0.35" right="0.35" top="0.35" bottom="0.35" header="0.2" footer="0.2"/>
   <pageSetup paperSize="9" orientation="portrait" fitToPage="1" fitToWidth="1" fitToHeight="0"/>
   <drawing r:id="rId1"/>
@@ -3412,15 +3406,30 @@
         drawingRels.push(
           `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${mediaName}"/>`
         );
+
+        const singleColWidthEmu = Math.round(colWidthChars * 7 * 9525);
+        const endX = d.colOff + d.cx;
+        const toCol = endX >= singleColWidthEmu ? d.fromCol + 1 : d.fromCol;
+        const toColOff = endX >= singleColWidthEmu ? endX - singleColWidthEmu : endX;
+
+        const endY = d.rowOff + d.cy;
+        const toRow = endY >= photoRowHeightEmu ? d.fromRow + 1 : d.fromRow;
+        const toRowOff = endY >= photoRowHeightEmu ? endY - photoRowHeightEmu : endY;
+
         drawingAnchors.push(`
-  <xdr:oneCellAnchor>
+  <xdr:twoCellAnchor>
     <xdr:from>
       <xdr:col>${d.fromCol}</xdr:col>
       <xdr:colOff>${d.colOff}</xdr:colOff>
       <xdr:row>${d.fromRow}</xdr:row>
       <xdr:rowOff>${d.rowOff}</xdr:rowOff>
     </xdr:from>
-    <xdr:ext cx="${d.cx}" cy="${d.cy}"/>
+    <xdr:to>
+      <xdr:col>${toCol}</xdr:col>
+      <xdr:colOff>${toColOff}</xdr:colOff>
+      <xdr:row>${toRow}</xdr:row>
+      <xdr:rowOff>${toRowOff}</xdr:rowOff>
+    </xdr:to>
     <xdr:pic>
       <xdr:nvPicPr>
         <xdr:cNvPr id="${idx + 2}" name="${xmlEscape(d.item.fileName)}"/>
@@ -3439,7 +3448,7 @@
       </xdr:spPr>
     </xdr:pic>
     <xdr:clientData/>
-  </xdr:oneCellAnchor>`);
+  </xdr:twoCellAnchor>`);
       });
 
       const drawingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
