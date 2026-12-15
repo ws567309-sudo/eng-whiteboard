@@ -808,71 +808,6 @@
       display: none;
     }
   </style>
-  <script>
-    (function setupTopgetAppIcon() {
-      try {
-        const size = 512;
-        const canvas = document.createElement("canvas");
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d");
-
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, size, size);
-
-        const green = "#0d6b38";
-        ctx.fillStyle = green;
-        ctx.strokeStyle = green;
-        ctx.lineWidth = 12;
-        ctx.lineJoin = "round";
-
-        ctx.fillRect(72, 42, 134, 286);
-        ctx.fillRect(306, 98, 134, 230);
-        ctx.beginPath();
-        ctx.moveTo(72, 328);
-        ctx.lineTo(206, 328);
-        ctx.lineTo(206, 358);
-        ctx.quadraticCurveTo(206, 378, 228, 378);
-        ctx.lineTo(284, 378);
-        ctx.quadraticCurveTo(306, 378, 306, 358);
-        ctx.lineTo(306, 328);
-        ctx.lineTo(440, 328);
-        ctx.lineTo(440, 372);
-        ctx.quadraticCurveTo(440, 462, 350, 462);
-        ctx.lineTo(162, 462);
-        ctx.quadraticCurveTo(72, 462, 72, 372);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.moveTo(256, 84);
-        ctx.lineTo(364, 206);
-        ctx.lineTo(308, 206);
-        ctx.lineTo(308, 344);
-        ctx.lineTo(204, 344);
-        ctx.lineTo(204, 206);
-        ctx.lineTo(148, 206);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        const dataUrl = canvas.toDataURL("image/png");
-
-        const appleLink = document.createElement("link");
-        appleLink.rel = "apple-touch-icon";
-        appleLink.sizes = "512x512";
-        appleLink.href = dataUrl;
-        document.head.appendChild(appleLink);
-
-        const iconLink = document.createElement("link");
-        iconLink.rel = "icon";
-        iconLink.type = "image/png";
-        iconLink.href = dataUrl;
-        document.head.appendChild(iconLink);
-      } catch (_) {}
-    })();
-  </script>
 </head>
 <body>
   <div class="box">
@@ -915,13 +850,11 @@
         </div>
       </div>
 
-      <!-- 右上角精簡控制鍵（不擋左下小白板） -->
       <div class="stage-top-actions" id="stageTopActions">
         <button type="button" class="stage-pill-btn" id="btnToggleFullscreen">全畫面</button>
         <button type="button" class="stage-pill-btn" id="btnStopCamera">關閉鏡頭</button>
       </div>
 
-      <!-- 底部中央純快門鍵 -->
       <div class="stage-shutter-wrap" id="stageShutterWrap">
         <button type="button" class="shutter-circle-btn" id="btnSnapPhoto" aria-label="拍照快門" title="拍照快門">
           <span class="shutter-inner-dot"></span>
@@ -929,7 +862,6 @@
       </div>
     </div>
 
-    <!-- 縮放控制列 -->
     <div class="zoom-bar" id="zoomBar">
       <div class="zoom-presets" id="zoomPresets">
         <button type="button" class="zoom-chip active" data-zoom="1">1x</button>
@@ -955,7 +887,6 @@
       <button type="button" id="btnClearList">清空清單</button>
     </div>
 
-    <!-- 匯出選項抽屜面板 -->
     <div class="export-drawer" id="exportDrawer">
       <div class="export-drawer-title">
         <span>批次匯出已勾選照片（套用自動檔名規則）</span>
@@ -975,8 +906,8 @@
           <span>每頁 6 張（2 欄 × 3 列）滿框照片＋下方留白「備註：」欄位，可直接輸入或手寫</span>
         </button>
         <button type="button" class="export-opt-btn" id="btnExportExcelSheet">
-          <strong>匯出查驗清冊每頁 6 張（.xlsx 表格）</strong>
-          <span>標準 Excel .xlsx 封包內嵌照片，採 2 欄 × 3 列卡片＋留白「備註：」儲存格排版</span>
+          <strong>匯出查驗清冊每頁 6 張（.xls 表格）</strong>
+          <span>採 2 欄 × 3 列卡片＋留白「備註：」欄位，可直接以 Excel 開啟</span>
         </button>
       </div>
       <div class="export-hint">
@@ -995,14 +926,12 @@
     </div>
   </div>
 
-  <!-- 左右並排小分頁：拍照輸入欄位 | 編輯照片 -->
   <div class="box">
     <div class="tab-bar">
       <button type="button" class="tab-btn active" data-tab="photoTab" id="tabBtnPhoto">拍照輸入欄位</button>
       <button type="button" class="tab-btn" data-tab="editTab" id="tabBtnEdit">編輯照片</button>
     </div>
 
-    <!-- 分頁 1：拍照用輸入欄位 -->
     <div id="photoTab">
       <div class="preset-box">
         <span class="preset-label">專案白板樣本（以「工程名稱」儲存與載入）</span>
@@ -1016,7 +945,6 @@
         </div>
       </div>
 
-      <!-- 檔名命名規則設定 -->
       <div class="preset-box">
         <span class="preset-label">存檔／匯出自動檔名規則</span>
         <select id="namingRuleSelect" style="font-size:14px;padding:7px 8px;">
@@ -1028,38 +956,14 @@
       </div>
 
       <div class="section-sub">拍照前填寫用：只供「拍照／加入照片」時套用，修改這裡不會改到已拍好的照片。</div>
-      <div class="field">
-        <label>工程名稱</label>
-        <input id="pProject" value="" placeholder="輸入工程名稱" />
-      </div>
-      <div class="field">
-        <label>營造廠</label>
-        <input id="pBuilder" value="" placeholder="輸入營造廠名稱" />
-      </div>
-      <div class="field">
-        <label>承攬廠商</label>
-        <input id="pContractor" value="" placeholder="輸入承攬廠商" />
-      </div>
-      <div class="field">
-        <label>查驗項目</label>
-        <textarea id="pItem" rows="2" placeholder="輸入查驗項目"></textarea>
-      </div>
-      <div class="field">
-        <label>查驗位置</label>
-        <input id="pLocation" value="" placeholder="輸入查驗位置" />
-      </div>
-      <div class="field">
-        <label>查驗人員</label>
-        <input id="pInspector" value="" placeholder="輸入查驗人員" />
-      </div>
-      <div class="field">
-        <label>會驗人員</label>
-        <input id="pWitness" value="" placeholder="輸入會驗人員" />
-      </div>
-      <div class="field">
-        <label>查驗時間（拍照時自動帶入目前時間）</label>
-        <input id="pTime" readonly />
-      </div>
+      <div class="field"><label>工程名稱</label><input id="pProject" value="" placeholder="輸入工程名稱" /></div>
+      <div class="field"><label>營造廠</label><input id="pBuilder" value="" placeholder="輸入營造廠名稱" /></div>
+      <div class="field"><label>承攬廠商</label><input id="pContractor" value="" placeholder="輸入承攬廠商" /></div>
+      <div class="field"><label>查驗項目</label><textarea id="pItem" rows="2" placeholder="輸入查驗項目"></textarea></div>
+      <div class="field"><label>查驗位置</label><input id="pLocation" value="" placeholder="輸入查驗位置" /></div>
+      <div class="field"><label>查驗人員</label><input id="pInspector" value="" placeholder="輸入查驗人員" /></div>
+      <div class="field"><label>會驗人員</label><input id="pWitness" value="" placeholder="輸入會驗人員" /></div>
+      <div class="field"><label>查驗時間（拍照時自動帶入目前時間）</label><input id="pTime" readonly /></div>
       <div class="field">
         <label>查驗現況</label>
         <select id="pStatus">
@@ -1079,50 +983,23 @@
       </div>
     </div>
 
-    <!-- 分頁 2：獨立的「編輯照片」區塊 -->
     <div id="editTab" style="display:none;">
       <div class="edit-box-header">
         <span class="section-sub" style="margin:0;">只會套用到目前選定的那一張照片，不會影響其他張或拍照輸入欄位。</span>
         <span class="edit-badge" id="editBadge">尚未選定照片</span>
       </div>
-
       <div class="empty-edit-hint" id="emptyEditHint">
         請先點上方「已拍照片清單」中的任一張縮圖，即可在這裡獨立修改該張照片的小白板。
       </div>
-
       <div id="editFormFields" style="display:none;">
-        <div class="field">
-          <label>工程名稱</label>
-          <input id="eProject" placeholder="輸入工程名稱" />
-        </div>
-        <div class="field">
-          <label>營造廠</label>
-          <input id="eBuilder" placeholder="輸入營造廠名稱" />
-        </div>
-        <div class="field">
-          <label>承攬廠商</label>
-          <input id="eContractor" placeholder="輸入承攬廠商" />
-        </div>
-        <div class="field">
-          <label>查驗項目</label>
-          <textarea id="eItem" rows="2" placeholder="輸入查驗項目"></textarea>
-        </div>
-        <div class="field">
-          <label>查驗位置</label>
-          <input id="eLocation" placeholder="輸入查驗位置" />
-        </div>
-        <div class="field">
-          <label>查驗人員</label>
-          <input id="eInspector" placeholder="輸入查驗人員" />
-        </div>
-        <div class="field">
-          <label>會驗人員</label>
-          <input id="eWitness" placeholder="輸入會驗人員" />
-        </div>
-        <div class="field">
-          <label>查驗時間（該張照片拍攝時的時間）</label>
-          <input id="eTime" readonly />
-        </div>
+        <div class="field"><label>工程名稱</label><input id="eProject" placeholder="輸入工程名稱" /></div>
+        <div class="field"><label>營造廠</label><input id="eBuilder" placeholder="輸入營造廠名稱" /></div>
+        <div class="field"><label>承攬廠商</label><input id="eContractor" placeholder="輸入承攬廠商" /></div>
+        <div class="field"><label>查驗項目</label><textarea id="eItem" rows="2" placeholder="輸入查驗項目"></textarea></div>
+        <div class="field"><label>查驗位置</label><input id="eLocation" placeholder="輸入查驗位置" /></div>
+        <div class="field"><label>查驗人員</label><input id="eInspector" placeholder="輸入查驗人員" /></div>
+        <div class="field"><label>會驗人員</label><input id="eWitness" placeholder="輸入會驗人員" /></div>
+        <div class="field"><label>查驗時間（該張照片拍攝時的時間）</label><input id="eTime" readonly /></div>
         <div class="field">
           <label>查驗現況</label>
           <select id="eStatus">
@@ -1154,7 +1031,6 @@
     const NAMING_RULE_STORAGE_KEY = "eng_board_naming_rule_v1";
     const NEW_PRESET_OPTION_VALUE = "__NEW__";
 
-    /* ================= IndexedDB 離線自動暫存設定 ================= */
     const IDB_NAME = "EngInspectionBoardDB";
     const IDB_VERSION = 1;
     const IDB_STORE_PHOTOS = "photos";
@@ -1272,7 +1148,6 @@
     let supportsPointsOfInterest = false;
     let availableFocusModes = [];
 
-    /* ================= IndexedDB 讀寫實作 ================= */
     function openInspectionDB() {
       return new Promise((resolve, reject) => {
         if (!window.indexedDB) {
@@ -1418,7 +1293,6 @@
       shutterFlash.classList.add("flash");
     }
 
-    /* ================= 自動檔名規則輔助 ================= */
     function sanitizeFileSegment(str, maxLen = 28) {
       const cleaned = String(str || "")
         .replace(/[\r\n\t]+/g, " ")
@@ -1488,7 +1362,6 @@
       namingPreview.textContent = `預覽檔名：${sampleName}`;
     }
 
-    /* ================= 純前端零依賴 ZIP 打包器（STORE 模式，支援 UTF-8 中文資料夾與檔名） ================= */
     const CRC32_TABLE = (() => {
       const tbl = new Uint32Array(256);
       for (let i = 0; i < 256; i++) {
@@ -1644,35 +1517,6 @@
       return arr;
     }
 
-    function getJpegDimensionsFromBytes(bytes) {
-      try {
-        if (!bytes || bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
-        let pos = 2;
-        while (pos + 9 < bytes.length) {
-          if (bytes[pos] !== 0xff) {
-            pos++;
-            continue;
-          }
-          const marker = bytes[pos + 1];
-          if (marker === 0xda || marker === 0xd9) break;
-          const segLen = (bytes[pos + 2] << 8) | bytes[pos + 3];
-          if (segLen < 2) break;
-          if (
-            marker === 0xc0 || marker === 0xc1 || marker === 0xc2 || marker === 0xc3 ||
-            marker === 0xc5 || marker === 0xc6 || marker === 0xc7 ||
-            marker === 0xc9 || marker === 0xca || marker === 0xcb ||
-            marker === 0xcd || marker === 0xce || marker === 0xcf
-          ) {
-            const h = (bytes[pos + 5] << 8) | bytes[pos + 6];
-            const w = (bytes[pos + 7] << 8) | bytes[pos + 8];
-            if (w > 0 && h > 0) return { width: w, height: h };
-          }
-          pos += 2 + segLen;
-        }
-      } catch (_) {}
-      return null;
-    }
-
     function xmlEscape(str) {
       return String(str == null ? "" : str)
         .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
@@ -1682,18 +1526,6 @@
         .replace(/"/g, "&quot;");
     }
 
-    function excelColName(colZeroBased) {
-      let n = colZeroBased + 1;
-      let out = "";
-      while (n > 0) {
-        const rem = (n - 1) % 26;
-        out = String.fromCharCode(65 + rem) + out;
-        n = Math.floor((n - 1) / 26);
-      }
-      return out;
-    }
-
-    /* ================= EXIF 讀取與寫入輔助（純前端 JPEG APP1） ================= */
     function formatExifDateTime(dateObj = new Date()) {
       const p = (n) => String(n).padStart(2, "0");
       return `${dateObj.getFullYear()}:${p(dateObj.getMonth() + 1)}:${p(dateObj.getDate())} ${p(dateObj.getHours())}:${p(dateObj.getMinutes())}:${p(dateObj.getSeconds())}`;
@@ -3024,7 +2856,6 @@
       camStatus.textContent = `已下載 ${files.length} 張自訂檔名照片（含 EXIF 拍攝資訊）。`;
     }
 
-    /* ================= 批次匯出功能（ZIP 分類資料夾 / A4 每頁 6 張留白備註列印報表 / 真實 .xlsx 查驗清冊每頁 6 張） ================= */
     function getTargetPhotosForExport() {
       const selected = photos.filter((p) => p.selected);
       if (selected.length > 0) return selected;
@@ -3103,7 +2934,6 @@
         .replace(/"/g, "&quot;");
     }
 
-    /* 1. 匯出 A4 工程查驗照片表（每頁 6 張：2 欄 × 3 列滿框照片 + 下方留白「備註：」欄位） */
     async function exportPrintablePhotoReport() {
       if (isBusyExporting) return;
       const targets = getTargetPhotosForExport();
@@ -3355,18 +3185,17 @@
       }
     }
 
-    /* 2. 匯出查驗清冊每頁 6 張（真實 .xlsx OpenXML 封包，內嵌 JPEG 圖片，採 2 欄 × 3 列照片＋下方留白「備註：」儲存格排版） */
-    function buildExcelHtmlTableBlob(rawProj, items) {
+    function buildExcelSixPerPageBlob(rawProj, items) {
       const perPage = 6;
       const totalPages = Math.ceil(items.length / perPage);
-      let tablesHtml = "";
+      let pagesHtml = "";
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
         const slice = items.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
         const pageBreakStyle = pageIdx > 0 ? "page-break-before: always;" : "";
 
         let rowsHtml = `
-          <tr style="height:30px;background:#1e3a8a;color:#ffffff;font-weight:bold;">
+          <tr style="height:28px;background:#1e3a8a;color:#ffffff;font-weight:bold;">
             <td colspan="4" style="border:1px solid #1e3a8a;padding:6px 8px;font-size:11pt;text-align:left;">
               ${xmlEscape(rawProj)} — 工程查驗清冊（每頁6張）
             </td>
@@ -3383,33 +3212,33 @@
           if (!leftIt && !rightIt) continue;
 
           rowsHtml += `
-            <tr style="height:24px;background:#1e3a8a;color:#ffffff;font-weight:bold;text-align:center;">
+            <tr style="height:22px;background:#1e3a8a;color:#ffffff;font-weight:bold;text-align:center;">
               <td colspan="2" style="border:1px solid #cbd5e1;padding:4px 6px;">
                 ${leftIt ? xmlEscape(`#${leftIt.index} ${leftIt.status}`) : ""}
               </td>
-              <td style="width:12px;"></td>
+              <td style="width:10px;"></td>
               <td colspan="2" style="border:1px solid #cbd5e1;padding:4px 6px;">
                 ${rightIt ? xmlEscape(`#${rightIt.index} ${rightIt.status}`) : ""}
               </td>
             </tr>
-            <tr style="height:210px;background:#ffffff;text-align:center;vertical-align:middle;">
-              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px;width:290px;height:210px;">
-                ${leftIt ? `<img src="${leftIt.dataUrl}" width="270" height="195" style="width:270px;height:195px;object-fit:contain;" />` : ""}
+            <tr style="height:205px;background:#ffffff;text-align:center;vertical-align:middle;">
+              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px;width:280px;height:205px;">
+                ${leftIt ? `<img src="${leftIt.dataUrl}" width="264" height="190" style="width:264px;height:190px;object-fit:contain;" />` : ""}
               </td>
-              <td style="width:12px;"></td>
-              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px;width:290px;height:210px;">
-                ${rightIt ? `<img src="${rightIt.dataUrl}" width="270" height="195" style="width:270px;height:195px;object-fit:contain;" />` : ""}
+              <td style="width:10px;"></td>
+              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px;width:280px;height:205px;">
+                ${rightIt ? `<img src="${rightIt.dataUrl}" width="264" height="190" style="width:264px;height:190px;object-fit:contain;" />` : ""}
               </td>
             </tr>
-            <tr style="height:36px;background:#f8fafc;text-align:left;vertical-align:middle;font-weight:bold;">
+            <tr style="height:34px;background:#f8fafc;text-align:left;vertical-align:middle;font-weight:bold;">
               <td colspan="2" style="border:1px solid #cbd5e1;padding:6px 8px;">備註：</td>
-              <td style="width:12px;"></td>
+              <td style="width:10px;"></td>
               <td colspan="2" style="border:1px solid #cbd5e1;padding:6px 8px;">備註：</td>
             </tr>
           `;
         }
 
-        tablesHtml += `
+        pagesHtml += `
           <table cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-family:'Microsoft JhengHei',sans-serif;${pageBreakStyle}">
             ${rowsHtml}
           </table>
@@ -3423,7 +3252,7 @@
         <head>
           <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
         </head>
-        <body>${tablesHtml}</body>
+        <body>${pagesHtml}</body>
         </html>
       `;
 
@@ -3459,7 +3288,7 @@
         }
 
         const rawProj = String(targets[0].board.project || "").trim() || "工程查驗清冊";
-        const xlsBlob = buildExcelHtmlTableBlob(rawProj, items);
+        const xlsBlob = buildExcelSixPerPageBlob(rawProj, items);
         const { dateTimePart } = parseCompactDateAndTime(nowTimeStr());
         const projPrefix = sanitizeFileSegment(rawProj, 20) || "工程查驗";
         const xlsFilename = `${projPrefix}_工程查驗清冊_每頁6張_${dateTimePart}.xls`;
@@ -3468,54 +3297,6 @@
         camStatus.textContent = `已匯出「${xlsFilename}」（每頁 6 張 2×3 格子＋留白備註欄，可直接以 Excel 開啟）。`;
       } catch (err) {
         camStatus.textContent = `查驗清冊匯出失敗：${err && err.message ? err.message : "請重試"}`;
-      } finally {
-        isBusyExporting = false;
-      }
-    }
-    
-    async function exportExcelSixPerPage() {
-      if (isBusyExporting) return;
-      const targets = getTargetPhotosForExport();
-      if (targets.length === 0) {
-        camStatus.textContent = "目前清單沒有照片可匯出 Excel 查驗清冊，請先拍照或從照片圖庫加入。";
-        return;
-      }
-
-      isBusyExporting = true;
-      camStatus.textContent = `正在產生 .xlsx 查驗清冊並內嵌照片（每頁 6 張，共 ${targets.length} 張），請稍候...`;
-
-      try {
-        const usedNames = new Set();
-        const items = [];
-        for (let i = 0; i < targets.length; i++) {
-          const p = targets[i];
-          const dataUrl = await compositePhotoWithBoard(p, 0.88, 900);
-          const jpgBytes = dataUrlToUint8Array(dataUrl);
-          const dims = getJpegDimensionsFromBytes(jpgBytes);
-          const fileName = buildFormattedPhotoFilename(p.board, p.timeStr, i + 1, usedNames);
-          items.push({
-            index: i + 1,
-            mediaIndex: i,
-            jpgBytes,
-            imgWidth: dims ? dims.width : 900,
-            imgHeight: dims ? dims.height : 675,
-            fileName,
-            timeStr: p.timeStr,
-            status: getResolvedStatusText(p.board.status, p.board.statusOther),
-            board: p.board,
-          });
-        }
-
-        const rawProj = String(targets[0].board.project || "").trim() || "工程查驗清冊";
-        const xlsxBlob = buildXlsxBlobFromSixPerPage(rawProj, items);
-        const { dateTimePart } = parseCompactDateAndTime(nowTimeStr());
-        const projPrefix = sanitizeFileSegment(rawProj, 20) || "工程查驗";
-        const xlsxFilename = `${projPrefix}_工程查驗清冊_每頁6張_${dateTimePart}.xlsx`;
-
-        triggerBlobDownload(xlsxBlob, xlsxFilename);
-        camStatus.textContent = `已匯出「${xlsxFilename}」（標準 .xlsx 封包，內嵌照片，每頁 6 張 2×3 格子＋留白備註欄）。`;
-      } catch (err) {
-        camStatus.textContent = `Excel 查驗清冊匯出失敗：${err && err.message ? err.message : "請重試"}`;
       } finally {
         isBusyExporting = false;
       }
@@ -3540,16 +3321,13 @@
       camStatus.textContent = "已清空照片清單與本機暫存。";
     }
 
-    // 分頁切換
     tabBtnPhoto.addEventListener("click", () => switchTab("photoTab"));
     tabBtnEdit.addEventListener("click", () => switchTab("editTab"));
 
-    // 專案白板樣本事件
     btnSavePreset.addEventListener("click", saveCurrentProjectPreset);
     btnDeletePreset.addEventListener("click", deleteSelectedPreset);
     presetSelect.addEventListener("change", () => applyProjectPresetByName(presetSelect.value));
 
-    // 檔名規則記憶與預覽更新
     namingRuleSelect.addEventListener("change", () => {
       try {
         localStorage.setItem(NAMING_RULE_STORAGE_KEY, namingRuleSelect.value);
@@ -3557,7 +3335,6 @@
       updateNamingPreview();
     });
 
-    // 匯出抽屜與 4 種匯出動作
     btnToggleExport.addEventListener("click", () => {
       exportDrawer.classList.toggle("open");
     });
@@ -3576,7 +3353,6 @@
       camStatus.textContent = "已完成該張照片編輯，並已切回「拍照輸入欄位」。";
     });
 
-    // 鏡頭與快門按鈕事件
     btnStartCamera.addEventListener("click", startLiveCamera);
     btnSnapPhoto.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -3592,7 +3368,6 @@
       toggleFullscreenPhotoMode();
     });
 
-    // 縮放倍率按鈕與滑桿事件
     zoomPresets.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const btn = ev.target.closest(".zoom-chip");
@@ -3622,7 +3397,6 @@
     btnSavePhoto.addEventListener("click", saveSelectedPhotosToAlbum);
     btnClearList.addEventListener("click", clearAllPhotos);
 
-    // 點預覽框：鏡頭開啟時觸發對焦；未開鏡頭時切換下一張已拍照片
     cameraStage.addEventListener("click", (ev) => {
       if (isCameraLive) {
         triggerTapFocus(ev.clientX, ev.clientY);
@@ -3637,7 +3411,6 @@
       schedulePersistPhotosToIDB(false);
     });
 
-    // 「拍照輸入欄位」變更
     [pEls.project, pEls.builder, pEls.contractor, pEls.item, pEls.location, pEls.inspector, pEls.witness, pEls.statusOther].forEach((el) => {
       el.addEventListener("input", () => {
         if (isCameraLive || !previewId) {
@@ -3661,7 +3434,6 @@
       }
     });
 
-    // 「編輯照片」變更
     [eEls.project, eEls.builder, eEls.contractor, eEls.item, eEls.location, eEls.inspector, eEls.witness, eEls.statusOther].forEach((el) => {
       el.addEventListener("input", syncEditFormToSelectedPhoto);
     });
@@ -3675,7 +3447,6 @@
 
     window.addEventListener("beforeunload", () => stopLiveCamera(false));
 
-    // 初始化
     try {
       const savedRule = localStorage.getItem(NAMING_RULE_STORAGE_KEY);
       if (savedRule && namingRuleSelect.querySelector(`option[value="${savedRule}"]`)) {
