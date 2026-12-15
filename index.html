@@ -824,6 +824,24 @@
       <button type="button" id="btnClearList">清空清單</button>
     </div>
 
+    <div class="btn-row" style="margin-top:4px;">
+      <button type="button" id="btnGuideAddHome">加到手機桌面</button>
+    </div>
+
+    <div id="addHomeGuideModal" style="display:none;position:fixed;inset:0;z-index:10005;background:rgba(15,23,42,0.6);padding:16px;align-items:center;justify-content:center;">
+      <div style="background:#fff;max-width:440px;width:100%;border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,0.3);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong id="guideTitle" style="font-size:15px;color:#1e3a8a;">加到手機桌面說明</strong>
+          <button type="button" id="btnCloseGuide" style="padding:3px 9px;font-size:12px;">關閉</button>
+        </div>
+        <div id="guideBody" style="font-size:13px;line-height:1.65;color:#334155;margin-bottom:12px;"></div>
+        <div id="guideActionRow" class="btn-row" style="margin-bottom:0;justify-content:flex-end;">
+          <button type="button" class="btn-primary" id="btnTriggerNativeInstall" style="display:none;">立即安裝到桌面</button>
+          <button type="button" id="btnCopyPageUrl">複製網址</button>
+        </div>
+      </div>
+    </div>
+
     <div class="export-drawer" id="exportDrawer">
       <div class="export-drawer-title">
         <span>批次匯出已勾選照片（套用自動檔名規則）</span>
@@ -3675,6 +3693,111 @@
     updateNamingPreview();
     refreshPreviewBoard();
     restorePhotosFromIDB();
+
+    (function () {
+      const btnGuide = document.getElementById("btnGuideAddHome");
+      const modal = document.getElementById("addHomeGuideModal");
+      const btnClose = document.getElementById("btnCloseGuide");
+      const guideTitle = document.getElementById("guideTitle");
+      const guideBody = document.getElementById("guideBody");
+      const btnInstall = document.getElementById("btnTriggerNativeInstall");
+      const btnCopyUrl = document.getElementById("btnCopyPageUrl");
+
+      let deferredInstallPrompt = null;
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (btnInstall) btnInstall.style.display = "inline-block";
+      });
+
+      function detectDeviceGuide() {
+        const ua = navigator.userAgent || "";
+        const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+        const isLine = /Line\//i.test(ua);
+        const isAndroid = /Android/i.test(ua);
+        const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+        if (isStandalone) {
+          return {
+            title: "已從桌面捷徑開啟",
+            html: "你目前已經是透過主畫面捷徑開啟「工程查驗小白板」，可直接開始拍照或匯出報表。",
+            canInstall: false,
+          };
+        }
+
+        if (isLine) {
+          return {
+            title: "請先改用外部瀏覽器開啟",
+            html: "目前是在 <b>LINE 內建瀏覽器</b>中開啟，部分捷徑與下載功能會受限。<br>1. 點選畫面右上角或右下角選單，選擇<b>「以預設瀏覽器開啟」</b>（或「在 Chrome／Safari 中開啟」）。<br>2. 進入瀏覽器後，再將網頁<b>「加到主畫面」</b>。",
+            canInstall: false,
+          };
+        }
+
+        if (isAndroid) {
+          return {
+            title: "Android 加到桌面步驟",
+            html: "1. 若下方有<b>「立即安裝到桌面」</b>按鈕，可直接點選。<br>2. 或點選 Chrome 右上角<b>「⋮」</b>選單。<br>3. 選擇<b>「加到主畫面」</b>或<b>「安裝應用程式」</b>，確認後即可在桌面看到圖示。",
+            canInstall: Boolean(deferredInstallPrompt),
+          };
+        }
+
+        if (isIOS) {
+          return {
+            title: "iPhone / iPad 加到主畫面步驟",
+            html: "1. 請確認是使用 <b>Safari</b> 開啟本頁（若在其他 App 內開，先點選單改用 Safari 開啟）。<br>2. 點選下方工具列的<b>「分享」</b>圖示（方框向上箭頭）。<br>3. 往下滑動並點選<b>「加入主畫面」</b>，再按右上角<b>「新增」</b>。",
+            canInstall: false,
+          };
+        }
+
+        return {
+          title: "建立捷徑或書籤",
+          html: "在手機或電腦瀏覽器選單中選擇<b>「加到主畫面」</b>、<b>「建立捷徑」</b>或加入書籤，即可快速開啟本工具。",
+          canInstall: Boolean(deferredInstallPrompt),
+        };
+      }
+
+      function openGuide() {
+        if (!modal) return;
+        const info = detectDeviceGuide();
+        guideTitle.textContent = info.title;
+        guideBody.innerHTML = info.html;
+        btnInstall.style.display = info.canInstall ? "inline-block" : "none";
+        modal.style.display = "flex";
+      }
+
+      if (btnGuide) btnGuide.addEventListener("click", openGuide);
+      if (btnClose) btnClose.addEventListener("click", () => { modal.style.display = "none"; });
+      if (modal) {
+        modal.addEventListener("click", (e) => {
+          if (e.target === modal) modal.style.display = "none";
+        });
+      }
+
+      if (btnInstall) {
+        btnInstall.addEventListener("click", async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          btnInstall.style.display = "none";
+          modal.style.display = "none";
+        });
+      }
+
+      if (btnCopyUrl) {
+        btnCopyUrl.addEventListener("click", async () => {
+          const targetUrl = window.location.href;
+          try {
+            await navigator.clipboard.writeText(targetUrl);
+            btnCopyUrl.textContent = "已複製網址";
+            setTimeout(() => { btnCopyUrl.textContent = "複製網址"; }, 1800);
+          } catch (_) {
+            prompt("請複製以下網址：", targetUrl);
+          }
+        });
+      }
+    })();
   </script>
 </body>
 </html>
