@@ -452,7 +452,6 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
-      margin-bottom: 8px;
     }
 
     @media (max-width: 480px) {
@@ -481,12 +480,6 @@
       font-weight: normal;
       color: #475569;
       margin-top: 2px;
-    }
-
-    .export-hint {
-      font-size: 11px;
-      color: #78350f;
-      line-height: 1.4;
     }
 
     .status-note {
@@ -910,22 +903,19 @@
           <span>每頁 6 張（2 欄 × 3 列）等比內嵌照片＋留白「備註：」欄位，原生 .xlsx 格式</span>
         </button>
       </div>
-      <div class="export-hint">
-        ※ 提示：若於 iPhone 使用「存入手機照片 → 儲存影像」，iOS 相簿會重新編排內部檔名；若要完整保留自訂檔名與分類資料夾，建議使用「ZIP 打包」或選擇「儲存到檔案」。
-      </div>
     </div>
 
     <div class="status-note" id="camStatus">先填寫下方「拍照輸入欄位」再按「開啟鏡頭」即可在取景畫面即時看到左下角小白板；也可直接從「照片圖庫」選取</div>
 
     <div id="gallerySection" style="display:none;">
       <div class="gallery-title">
-        <span>已拍照片清單（點縮圖切至「編輯照片」，左上 × 刪除，右上圓圈勾選）</span>
+        <span>已拍照片清單（點縮圖出現「編輯中」可直接增減白板，右上圓圈為多選存檔）</span>
         <span class="cache-badge" id="cacheStatusBadge">本機自動暫存中</span>
       </div>
       <div class="batch-board-bar">
-        <button type="button" class="btn-save" id="btnBatchAddBoard">＋ 批次加入小白板（已選 <span id="batchSelCount">0</span> 張）</button>
-        <button type="button" class="btn-edit" id="btnBatchOverwriteBoard">批次覆蓋小白板</button>
-        <button type="button" class="btn-danger-soft" id="btnBatchRemoveBoard">批次移除小白板</button>
+        <button type="button" class="btn-save" id="btnBatchAddBoard">＋ 加入小白板（<span id="batchTargetLabel">未選取</span>）</button>
+        <button type="button" class="btn-edit" id="btnBatchOverwriteBoard">覆蓋小白板</button>
+        <button type="button" class="btn-danger-soft" id="btnBatchRemoveBoard">移除小白板</button>
       </div>
       <div class="gallery-grid" id="galleryGrid"></div>
     </div>
@@ -1071,7 +1061,7 @@
     const focusReticle = document.getElementById("focusReticle");
     const camStatus = document.getElementById("camStatus");
     const selCount = document.getElementById("selCount");
-    const batchSelCount = document.getElementById("batchSelCount");
+    const batchTargetLabel = document.getElementById("batchTargetLabel");
     const btnBatchAddBoard = document.getElementById("btnBatchAddBoard");
     const btnBatchOverwriteBoard = document.getElementById("btnBatchOverwriteBoard");
     const btnBatchRemoveBoard = document.getElementById("btnBatchRemoveBoard");
@@ -2253,10 +2243,34 @@
       camStatus.textContent = `已拍下第 ${photos.length} 張照片（${stamp}，含 EXIF 並已本機暫存），鏡頭持續預覽中。`;
     }
 
+    function getBoardActionTargets() {
+      const selectedList = photos.filter((p) => p.selected);
+      if (selectedList.length > 0) {
+        return { list: selectedList, mode: "selected" };
+      }
+      const activeId = editingId || previewId;
+      if (activeId) {
+        const idx = photos.findIndex((p) => p.id === activeId);
+        if (idx !== -1) {
+          return { list: [photos[idx]], mode: "active", index: idx + 1 };
+        }
+      }
+      return { list: [], mode: "none" };
+    }
+
     function updateSelectedCount() {
       const cnt = photos.filter((p) => p.selected).length;
       selCount.textContent = cnt;
-      if (batchSelCount) batchSelCount.textContent = cnt;
+      if (batchTargetLabel) {
+        const targetInfo = getBoardActionTargets();
+        if (targetInfo.mode === "selected") {
+          batchTargetLabel.textContent = `已勾選 ${targetInfo.list.length} 張`;
+        } else if (targetInfo.mode === "active") {
+          batchTargetLabel.textContent = `編輯中 #${targetInfo.index}`;
+        } else {
+          batchTargetLabel.textContent = "請點照片或勾選";
+        }
+      }
       if (photos.length > 0 && cnt === photos.length) {
         btnToggleAll.textContent = "取消全選";
       } else {
@@ -3547,18 +3561,21 @@
     }
 
     function batchApplyBoardToSelected(overwriteExisting = false) {
-      const selectedList = photos.filter((p) => p.selected);
-      if (selectedList.length === 0) {
-        camStatus.textContent = "請先勾選要加入小白板的照片（點縮圖右上角圓圈，或按「全選」）。";
+      const targetInfo = getBoardActionTargets();
+      const targetList = targetInfo.list;
+      if (targetList.length === 0) {
+        camStatus.textContent = "請先點選要編輯的照片（出現「編輯中」），或勾選右上角圓圈。";
         return;
       }
 
       const targets = overwriteExisting
-        ? selectedList
-        : selectedList.filter((p) => p.skipBoardOverlay);
+        ? targetList
+        : targetList.filter((p) => p.skipBoardOverlay);
 
       if (targets.length === 0) {
-        camStatus.textContent = `已勾選的 ${selectedList.length} 張照片皆已有小白板；若要統一覆寫請按「批次覆蓋小白板」。`;
+        camStatus.textContent = targetInfo.mode === "active"
+          ? `第 #${targetInfo.index} 張照片已有小白板；若要套用目前欄位覆寫請按「覆蓋小白板」。`
+          : `已勾選的 ${targetList.length} 張照片皆已有小白板；若要統一覆寫請按「覆蓋小白板」。`;
         return;
       }
 
@@ -3575,8 +3592,12 @@
       renderGallery();
       schedulePersistPhotosToIDB(true);
 
-      const skippedCount = selectedList.length - targets.length;
-      if (overwriteExisting) {
+      const skippedCount = targetList.length - targets.length;
+      if (targetInfo.mode === "active") {
+        camStatus.textContent = overwriteExisting
+          ? `已覆蓋更新第 #${targetInfo.index} 張照片的小白板內容。`
+          : `已為第 #${targetInfo.index} 張照片加入小白板。`;
+      } else if (overwriteExisting) {
         camStatus.textContent = `已批次覆蓋更新 ${targets.length} 張照片的小白板內容。`;
       } else {
         camStatus.textContent = skippedCount > 0
@@ -3586,14 +3607,15 @@
     }
 
     function batchRemoveBoardFromSelected() {
-      const selectedList = photos.filter((p) => p.selected);
-      if (selectedList.length === 0) {
-        camStatus.textContent = "請先勾選要移除小白板的照片（點縮圖右上角圓圈）。";
+      const targetInfo = getBoardActionTargets();
+      const targetList = targetInfo.list;
+      if (targetList.length === 0) {
+        camStatus.textContent = "請先點選要編輯的照片（出現「編輯中」），或勾選右上角圓圈。";
         return;
       }
 
       let changed = 0;
-      selectedList.forEach((item) => {
+      targetList.forEach((item) => {
         if (!item.skipBoardOverlay) {
           item.skipBoardOverlay = true;
           changed++;
@@ -3604,9 +3626,16 @@
       refreshPreviewBoard();
       renderGallery();
       schedulePersistPhotosToIDB(true);
-      camStatus.textContent = changed > 0
-        ? `已批次移除 ${changed} 張照片的小白板。`
-        : "所選照片目前皆未加入小白板。";
+
+      if (targetInfo.mode === "active") {
+        camStatus.textContent = changed > 0
+          ? `已移除第 #${targetInfo.index} 張照片的小白板。`
+          : `第 #${targetInfo.index} 張照片目前尚未加入小白板。`;
+      } else {
+        camStatus.textContent = changed > 0
+          ? `已批次移除 ${changed} 張照片的小白板。`
+          : "所選照片目前皆未加入小白板。";
+      }
     }
 
     function clearAllPhotos() {
