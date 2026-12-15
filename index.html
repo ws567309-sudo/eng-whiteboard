@@ -3356,7 +3356,7 @@
       }
     }
 
-/* 2. 匯出查驗清冊每頁 6 張（真實 .xlsx OpenXML 封包，內嵌 JPEG 圖片，採 2 欄 × 3 列照片＋下方留白「備註：」儲存格排版） */
+    /* 2. 匯出查驗清冊每頁 6 張（真實 .xlsx OpenXML 封包，內嵌 JPEG 圖片，採 2 欄 × 3 列照片＋下方留白「備註：」儲存格排版） */
     function buildXlsxBlobFromSixPerPage(rawProj, items) {
       const encoder = new TextEncoder();
       const perPage = 6;
@@ -3426,18 +3426,24 @@
           const photoRow = baseRow + 1;
           const remarkRow = baseRow + 2;
 
-          // 標頭列：左卡 A..B、右卡 D..E
+          // 標頭列：左卡合併 A..B 顯示編號與階段（不顯示檔名）、右卡合併 D..E 顯示編號與階段
+          mergeCells.push(`A${headRow}:B${headRow}`);
+          mergeCells.push(`D${headRow}:E${headRow}`);
           const hCells = [];
           if (leftIt) {
-            hCells.push(cellXml(0, headRow, `#${leftIt.index} ${leftIt.status}`, 3));
-            hCells.push(cellXml(1, headRow, leftIt.fileName, 4));
+            hCells.push(
+              cellXml(0, headRow, `#${leftIt.index} ${leftIt.status}`, 3),
+              cellXml(1, headRow, "", 3)
+            );
           } else {
             hCells.push(cellXml(0, headRow, "", 0), cellXml(1, headRow, "", 0));
           }
           hCells.push(cellXml(2, headRow, "", 0));
           if (rightIt) {
-            hCells.push(cellXml(3, headRow, `#${rightIt.index} ${rightIt.status}`, 3));
-            hCells.push(cellXml(4, headRow, rightIt.fileName, 4));
+            hCells.push(
+              cellXml(3, headRow, `#${rightIt.index} ${rightIt.status}`, 3),
+              cellXml(4, headRow, "", 3)
+            );
           } else {
             hCells.push(cellXml(3, headRow, "", 0), cellXml(4, headRow, "", 0));
           }
@@ -3548,6 +3554,10 @@
         <a:stretch><a:fillRect/></a:stretch>
       </xdr:blipFill>
       <xdr:spPr>
+        <a:xfrm>
+          <a:off x="0" y="0"/>
+          <a:ext cx="${anc.cx}" cy="${anc.cy}"/>
+        </a:xfrm>
         <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
       </xdr:spPr>
     </xdr:pic>
