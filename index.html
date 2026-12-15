@@ -3460,11 +3460,11 @@
               mediaIndex: leftIt.mediaIndex,
               name: `Photo_${leftIt.index}`,
               fromCol: 0,
-              fromColOff: box.padX * emuPerPx,
+              fromColOff: Math.round(box.padX * emuPerPx),
               fromRow: photoRow - 1,
-              fromRowOff: box.padY * emuPerPx,
-              cx: box.drawW * emuPerPx,
-              cy: box.drawH * emuPerPx,
+              fromRowOff: Math.round(box.padY * emuPerPx),
+              cx: Math.round(box.drawW * emuPerPx),
+              cy: Math.round(box.drawH * emuPerPx),
             });
           }
 
@@ -3474,11 +3474,11 @@
               mediaIndex: rightIt.mediaIndex,
               name: `Photo_${rightIt.index}`,
               fromCol: 3,
-              fromColOff: box.padX * emuPerPx,
+              fromColOff: Math.round(box.padX * emuPerPx),
               fromRow: photoRow - 1,
-              fromRowOff: box.padY * emuPerPx,
-              cx: box.drawW * emuPerPx,
-              cy: box.drawH * emuPerPx,
+              fromRowOff: Math.round(box.padY * emuPerPx),
+              cx: Math.round(box.drawW * emuPerPx),
+              cy: Math.round(box.drawH * emuPerPx),
             });
           }
 
@@ -3544,7 +3544,7 @@
         </xdr:cNvPicPr>
       </xdr:nvPicPr>
       <xdr:blipFill>
-        <a:blip r:embed="rId${idx + 1}"/>
+        <a:blip xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" cstate="print" r:embed="rId${idx + 1}"/>
         <a:stretch>
           <a:fillRect/>
         </a:stretch>
@@ -3664,7 +3664,7 @@
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
     }
-
+    
     async function exportExcelSixPerPage() {
       if (isBusyExporting) return;
       const targets = getTargetPhotosForExport();
