@@ -591,12 +591,50 @@
       position: absolute;
       left: 6px;
       bottom: 24px;
-      background: rgba(3, 105, 161, 0.9);
+      background: rgba(3, 105, 161, 0.92);
       color: #fff;
       font-size: 10px;
       font-weight: bold;
       padding: 2px 6px;
       border-radius: 4px;
+    }
+
+    .thumb-board-tag {
+      position: absolute;
+      right: 6px;
+      bottom: 24px;
+      font-size: 10px;
+      font-weight: bold;
+      padding: 2px 5px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    .thumb-board-tag.has-board {
+      background: rgba(21, 128, 61, 0.9);
+      color: #ffffff;
+    }
+
+    .thumb-board-tag.no-board {
+      background: rgba(71, 85, 105, 0.85);
+      color: #f8fafc;
+    }
+
+    .batch-board-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 8px;
+      padding: 8px 10px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+    }
+
+    .batch-board-bar button {
+      padding: 6px 10px;
+      font-size: 12px;
     }
 
     .thumb-time {
@@ -863,14 +901,6 @@
         <button type="button" id="btnCloseExport" style="padding:2px 8px;font-size:12px;">收合</button>
       </div>
       <div class="export-grid">
-        <button type="button" class="export-opt-btn" id="btnExportZipLocation">
-          <strong>ZIP 打包（依「查驗位置」分資料夾）</strong>
-          <span>自動按樓層／位置建資料夾，內含已壓印小白板照片與查驗清冊 CSV</span>
-        </button>
-        <button type="button" class="export-opt-btn" id="btnExportZipStatus">
-          <strong>ZIP 打包（依「查驗現況」分資料夾）</strong>
-          <span>按施工前／施工中／施工後分類建資料夾，內含照片與查驗清冊 CSV</span>
-        </button>
         <button type="button" class="export-opt-btn" id="btnExportPrintReport">
           <strong>A4 工程查驗照片表（可列印／存 PDF）</strong>
           <span>每頁 6 張（2 欄 × 3 列）滿框照片＋下方留白「備註：」欄位，可直接輸入或手寫</span>
@@ -889,8 +919,13 @@
 
     <div id="gallerySection" style="display:none;">
       <div class="gallery-title">
-        <span>已拍照片清單（點縮圖切至「編輯照片」，左上 × 刪除，右上圓圈勾選存檔）</span>
+        <span>已拍照片清單（點縮圖切至「編輯照片」，左上 × 刪除，右上圓圈勾選）</span>
         <span class="cache-badge" id="cacheStatusBadge">本機自動暫存中</span>
+      </div>
+      <div class="batch-board-bar">
+        <button type="button" class="btn-save" id="btnBatchAddBoard">＋ 批次加入小白板（已選 <span id="batchSelCount">0</span> 張）</button>
+        <button type="button" class="btn-edit" id="btnBatchOverwriteBoard">批次覆蓋小白板</button>
+        <button type="button" class="btn-danger-soft" id="btnBatchRemoveBoard">批次移除小白板</button>
       </div>
       <div class="gallery-grid" id="galleryGrid"></div>
     </div>
@@ -959,7 +994,11 @@
         <span class="edit-badge" id="editBadge">尚未選定照片</span>
       </div>
       <div class="empty-edit-hint" id="emptyEditHint">
-        請先點上方「已拍照片清單」中的任一張縮圖，即可在這裡獨立修改該張照片的小白板。
+        請先點上方「已拍照片清單」中的任一張縮圖，即可在這裡檢視或手動加入／修改小白板。
+      </div>
+      <div id="noBoardNotice" class="empty-edit-hint" style="display:none;margin-bottom:10px;">
+        <div style="margin-bottom:8px;">此張照片目前<strong>尚未加入小白板</strong>（圖庫匯入不會自動加入小白板）。</div>
+        <button type="button" class="btn-save" id="btnAddBoardToPhoto">＋ 手動加入小白板（帶入拍照欄位）</button>
       </div>
       <div id="editFormFields" style="display:none;">
         <div class="field"><label>工程名稱</label><input id="eProject" placeholder="輸入工程名稱" /></div>
@@ -989,6 +1028,7 @@
         </div>
         <div class="btn-row">
           <button type="button" class="btn-edit" id="btnFinishEdit">完成編輯</button>
+          <button type="button" class="btn-danger-soft" id="btnRemoveBoardFromPhoto">移除此張小白板</button>
         </div>
       </div>
     </div>
@@ -1022,8 +1062,6 @@
     const btnToggleExport = document.getElementById("btnToggleExport");
     const btnCloseExport = document.getElementById("btnCloseExport");
     const exportDrawer = document.getElementById("exportDrawer");
-    const btnExportZipLocation = document.getElementById("btnExportZipLocation");
-    const btnExportZipStatus = document.getElementById("btnExportZipStatus");
     const btnExportPrintReport = document.getElementById("btnExportPrintReport");
     const btnExportExcelSheet = document.getElementById("btnExportExcelSheet");
     const btnClearList = document.getElementById("btnClearList");
@@ -1033,6 +1071,10 @@
     const focusReticle = document.getElementById("focusReticle");
     const camStatus = document.getElementById("camStatus");
     const selCount = document.getElementById("selCount");
+    const batchSelCount = document.getElementById("batchSelCount");
+    const btnBatchAddBoard = document.getElementById("btnBatchAddBoard");
+    const btnBatchOverwriteBoard = document.getElementById("btnBatchOverwriteBoard");
+    const btnBatchRemoveBoard = document.getElementById("btnBatchRemoveBoard");
     const gallerySection = document.getElementById("gallerySection");
     const galleryGrid = document.getElementById("galleryGrid");
     const cacheStatusBadge = document.getElementById("cacheStatusBadge");
@@ -1049,8 +1091,11 @@
     const editTab = document.getElementById("editTab");
     const editBadge = document.getElementById("editBadge");
     const emptyEditHint = document.getElementById("emptyEditHint");
+    const noBoardNotice = document.getElementById("noBoardNotice");
+    const btnAddBoardToPhoto = document.getElementById("btnAddBoardToPhoto");
     const editFormFields = document.getElementById("editFormFields");
     const btnFinishEdit = document.getElementById("btnFinishEdit");
+    const btnRemoveBoardFromPhoto = document.getElementById("btnRemoveBoardFromPhoto");
 
     const liveVideo = document.getElementById("liveVideo");
     const capturedPhoto = document.getElementById("capturedPhoto");
@@ -1164,6 +1209,7 @@
               exifApp1: p.exifApp1 ? Array.from(p.exifApp1) : null,
               timeStr: p.timeStr,
               selected: Boolean(p.selected),
+              skipBoardOverlay: Boolean(p.skipBoardOverlay),
               board: Object.assign({}, p.board),
             });
           });
@@ -1226,6 +1272,7 @@
           exifApp1: Array.isArray(rec.exifApp1) ? new Uint8Array(rec.exifApp1) : null,
           timeStr: rec.timeStr || nowTimeStr(),
           selected: Boolean(rec.selected),
+          skipBoardOverlay: Boolean(rec.skipBoardOverlay),
           board: Object.assign(
             {
               project: "",
@@ -1330,140 +1377,6 @@
       };
       const sampleName = buildFormattedPhotoFilename(sampleBoard, pEls.time.value || nowTimeStr(), 1);
       namingPreview.textContent = `預覽檔名：${sampleName}`;
-    }
-
-    const CRC32_TABLE = (() => {
-      const tbl = new Uint32Array(256);
-      for (let i = 0; i < 256; i++) {
-        let c = i;
-        for (let k = 0; k < 8; k++) {
-          c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-        }
-        tbl[i] = c >>> 0;
-      }
-      return tbl;
-    })();
-
-    function computeCrc32(bytes) {
-      let crc = 0xffffffff;
-      for (let i = 0; i < bytes.length; i++) {
-        crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
-      }
-      return (crc ^ 0xffffffff) >>> 0;
-    }
-
-    function getDosDateTime(dateObj = new Date()) {
-      const year = Math.max(1980, dateObj.getFullYear());
-      const dosDate = ((year - 1980) << 9) | ((dateObj.getMonth() + 1) << 5) | dateObj.getDate();
-      const dosTime = (dateObj.getHours() << 11) | (dateObj.getMinutes() << 5) | Math.floor(dateObj.getSeconds() / 2);
-      return { dosDate, dosTime };
-    }
-
-    function buildZipBlob(entries, mimeType = "application/zip") {
-      const encoder = new TextEncoder();
-      const localParts = [];
-      const centralParts = [];
-      let offset = 0;
-
-      entries.forEach((entry) => {
-        const cleanPath = String(entry.path || "").replace(/^\/+/, "");
-        const nameBytes = encoder.encode(cleanPath);
-        const dataBytes = entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data);
-        const crc = computeCrc32(dataBytes);
-        const { dosDate, dosTime } = getDosDateTime(entry.date || new Date());
-
-        const localHeader = new Uint8Array(30 + nameBytes.length);
-        const ldv = new DataView(localHeader.buffer);
-        ldv.setUint32(0, 0x04034b50, true);
-        ldv.setUint16(4, 20, true);
-        ldv.setUint16(6, 0x0800, true);
-        ldv.setUint16(8, 0, true);
-        ldv.setUint16(10, dosTime, true);
-        ldv.setUint16(12, dosDate, true);
-        ldv.setUint32(14, crc, true);
-        ldv.setUint32(18, dataBytes.length, true);
-        ldv.setUint32(22, dataBytes.length, true);
-        ldv.setUint16(26, nameBytes.length, true);
-        ldv.setUint16(28, 0, true);
-        localHeader.set(nameBytes, 30);
-
-        localParts.push(localHeader, dataBytes);
-
-        const centralHeader = new Uint8Array(46 + nameBytes.length);
-        const cdv = new DataView(centralHeader.buffer);
-        cdv.setUint32(0, 0x02014b50, true);
-        cdv.setUint16(4, 20, true);
-        cdv.setUint16(6, 20, true);
-        cdv.setUint16(8, 0x0800, true);
-        cdv.setUint16(10, 0, true);
-        cdv.setUint16(12, dosTime, true);
-        cdv.setUint16(14, dosDate, true);
-        cdv.setUint32(16, crc, true);
-        cdv.setUint32(20, dataBytes.length, true);
-        cdv.setUint32(24, dataBytes.length, true);
-        cdv.setUint16(28, nameBytes.length, true);
-        cdv.setUint16(30, 0, true);
-        cdv.setUint16(32, 0, true);
-        cdv.setUint16(34, 0, true);
-        cdv.setUint16(36, 0, true);
-        cdv.setUint32(38, 0, true);
-        cdv.setUint32(42, offset, true);
-        centralHeader.set(nameBytes, 46);
-
-        centralParts.push(centralHeader);
-        offset += localHeader.length + dataBytes.length;
-      });
-
-      const centralDirSize = centralParts.reduce((s, p) => s + p.length, 0);
-      const eocd = new Uint8Array(22);
-      const edv = new DataView(eocd.buffer);
-      edv.setUint32(0, 0x06054b50, true);
-      edv.setUint16(4, 0, true);
-      edv.setUint16(6, 0, true);
-      edv.setUint16(8, entries.length, true);
-      edv.setUint16(10, entries.length, true);
-      edv.setUint32(12, centralDirSize, true);
-      edv.setUint32(16, offset, true);
-      edv.setUint16(20, 0, true);
-
-      return new Blob([...localParts, ...centralParts, eocd], { type: mimeType });
-    }
-
-    function escapeCsvCell(val) {
-      const s = String(val == null ? "" : val).replace(/\r?\n/g, " ");
-      if (/[",]/.test(s)) {
-        return `"${s.replace(/"/g, '""')}"`;
-      }
-      return s;
-    }
-
-    function buildCsvBytes(records, pageSize = 6) {
-      const headers = ["序號", "每頁6筆頁次", "頁內編號", "分類資料夾", "照片檔名", "工程名稱", "營造廠", "承攬廠商", "查驗項目", "查驗位置", "查驗人員", "會驗人員", "查驗時間", "查驗現況", "備註"];
-      const lines = [headers.map(escapeCsvCell).join(",")];
-      records.forEach((r, idx) => {
-        const pageNo = Math.floor(idx / pageSize) + 1;
-        const slotNo = (idx % pageSize) + 1;
-        const row = [
-          idx + 1,
-          `第${pageNo}頁`,
-          `${slotNo}/${pageSize}`,
-          r.folderName || "",
-          r.fileName,
-          r.board.project,
-          r.board.builder,
-          r.board.contractor,
-          r.board.item,
-          r.board.location,
-          r.board.inspector,
-          r.board.witness,
-          r.timeStr,
-          getResolvedStatusText(r.board.status, r.board.statusOther),
-          "",
-        ];
-        lines.push(row.map(escapeCsvCell).join(","));
-      });
-      const csvText = "\uFEFF" + lines.join("\r\n");
-      return new TextEncoder().encode(csvText);
     }
 
     function triggerBlobDownload(blob, filename) {
@@ -2195,11 +2108,13 @@
         capturedPhoto.src = p.src;
         capturedPhoto.style.display = "block";
         placeholder.style.display = "none";
+        boardPreview.style.display = p.skipBoardOverlay ? "none" : "";
         renderBoard(getPhotoBoardData(p));
       } else {
         capturedPhoto.style.display = "none";
         capturedPhoto.src = "";
         placeholder.style.display = "flex";
+        boardPreview.style.display = "";
         renderBoard(getPhotoBoardDataFromPhotoInput());
       }
     }
@@ -2311,16 +2226,16 @@
       const dataUrl = injectExifIntoJpegDataUrl(rawDataUrl, exifApp1);
 
       const snapshotBoard = {
-        project: pEls.project.value,
-        builder: pEls.builder.value,
-        contractor: pEls.contractor.value,
-        item: pEls.item.value,
-        location: pEls.location.value,
-        inspector: pEls.inspector.value,
-        witness: pEls.witness.value,
-        status: pEls.status.value,
-        statusOther: pEls.statusOther.value,
-        bgMode: pEls.bgMode.value,
+        project: "",
+        builder: "",
+        contractor: "",
+        item: "",
+        location: "",
+        inspector: "",
+        witness: "",
+        status: "施工前",
+        statusOther: "",
+        bgMode: "semi",
       };
 
       const newId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -2341,6 +2256,7 @@
     function updateSelectedCount() {
       const cnt = photos.filter((p) => p.selected).length;
       selCount.textContent = cnt;
+      if (batchSelCount) batchSelCount.textContent = cnt;
       if (photos.length > 0 && cnt === photos.length) {
         btnToggleAll.textContent = "取消全選";
       } else {
@@ -2353,12 +2269,21 @@
       if (idx === -1) {
         editBadge.textContent = "尚未選定照片";
         emptyEditHint.style.display = "block";
+        noBoardNotice.style.display = "none";
         editFormFields.style.display = "none";
         return;
       }
 
       const item = photos[idx];
       emptyEditHint.style.display = "none";
+      if (item.skipBoardOverlay) {
+        noBoardNotice.style.display = "block";
+        editFormFields.style.display = "none";
+        editBadge.textContent = `第 ${idx + 1} 張（未加小白板）`;
+        return;
+      }
+
+      noBoardNotice.style.display = "none";
       editFormFields.style.display = "block";
       editBadge.textContent = `目前編輯：第 ${idx + 1} 張（${item.timeStr}）`;
 
@@ -2480,9 +2405,16 @@
           card.appendChild(editTag);
         }
 
+        const boardTag = document.createElement("div");
+        boardTag.className = "thumb-board-tag " + (p.skipBoardOverlay ? "no-board" : "has-board");
+        boardTag.textContent = p.skipBoardOverlay ? "無白板" : "有白板";
+        card.appendChild(boardTag);
+
         const timeLabel = document.createElement("div");
         timeLabel.className = "thumb-time";
-        timeLabel.textContent = `#${idx + 1} ${getResolvedStatusText(p.board.status, p.board.statusOther)}`;
+        timeLabel.textContent = p.skipBoardOverlay
+          ? `#${idx + 1} 未加小白板`
+          : `#${idx + 1} ${getResolvedStatusText(p.board.status, p.board.statusOther)}`;
         card.appendChild(timeLabel);
 
         card.addEventListener("click", () => {
@@ -2540,6 +2472,7 @@
               exifApp1: rawExif,
               timeStr: stamp,
               selected: false,
+              skipBoardOverlay: true,
               board: Object.assign({}, snapshotBoard),
             });
             loadedCount++;
@@ -2635,6 +2568,13 @@
           ctx.imageSmoothingQuality = "high";
 
           ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          if (photoObj.skipBoardOverlay) {
+            const rawJpegUrl = saveCanvas.toDataURL("image/jpeg", quality);
+            const exifApp1 = photoObj.exifApp1 || extractRawExifApp1FromDataUrl(photoObj.src);
+            resolve(injectExifIntoJpegDataUrl(rawJpegUrl, exifApp1));
+            return;
+          }
 
           const b = getPhotoBoardData(photoObj);
           const stageW = cameraStage.clientWidth || 360;
@@ -2844,70 +2784,6 @@
       const selected = photos.filter((p) => p.selected);
       if (selected.length > 0) return selected;
       return photos.slice();
-    }
-
-    async function exportZipGrouped(groupBy) {
-      if (isBusyExporting) return;
-      const targets = getTargetPhotosForExport();
-      if (targets.length === 0) {
-        camStatus.textContent = "目前清單沒有照片可匯出，請先拍照或從照片圖庫加入。";
-        return;
-      }
-
-      isBusyExporting = true;
-      camStatus.textContent = `正在產生分類 ZIP 壓縮包（共 ${targets.length} 張，含 EXIF 與查驗清冊），請稍候...`;
-
-      try {
-        const zipEntries = [];
-        const folderUsedNames = {};
-        const manifestRecords = [];
-
-        for (let i = 0; i < targets.length; i++) {
-          const p = targets[i];
-          const rawGroupLabel = groupBy === "status"
-            ? getResolvedStatusText(p.board.status, p.board.statusOther)
-            : String(p.board.location || "").trim();
-          const folderName = sanitizeFileSegment(rawGroupLabel, 26) || (groupBy === "status" ? "未分類現況" : "未填寫位置");
-
-          if (!folderUsedNames[folderName]) {
-            folderUsedNames[folderName] = new Set();
-          }
-          const fileName = buildFormattedPhotoFilename(p.board, p.timeStr, i + 1, folderUsedNames[folderName]);
-          const dataUrl = await compositePhotoWithBoard(p, 0.94, 0);
-          const jpgBytes = dataUrlToUint8Array(dataUrl);
-
-          zipEntries.push({
-            path: `${folderName}/${fileName}`,
-            data: jpgBytes,
-          });
-
-          manifestRecords.push({
-            folderName,
-            fileName,
-            timeStr: p.timeStr,
-            board: p.board,
-          });
-        }
-
-        const csvBytes = buildCsvBytes(manifestRecords, 6);
-        zipEntries.push({
-          path: "工程查驗清冊_每頁6張.csv",
-          data: csvBytes,
-        });
-
-        const zipBlob = buildZipBlob(zipEntries);
-        const { dateTimePart } = parseCompactDateAndTime(nowTimeStr());
-        const projPrefix = sanitizeFileSegment(targets[0].board.project, 20) || "工程查驗";
-        const modeTag = groupBy === "status" ? "依查驗現況分類" : "依查驗位置分類";
-        const zipFilename = `${projPrefix}_${modeTag}_${dateTimePart}.zip`;
-
-        triggerBlobDownload(zipBlob, zipFilename);
-        camStatus.textContent = `已匯出 ZIP 壓縮包「${zipFilename}」（共 ${targets.length} 張照片＋工程查驗清冊 CSV）。`;
-      } catch (err) {
-        camStatus.textContent = `ZIP 打包失敗：${err && err.message ? err.message : "請重試"}`;
-      } finally {
-        isBusyExporting = false;
-      }
     }
 
     function escapeHtmlText(str) {
@@ -3201,6 +3077,103 @@
         colOff: Math.round(extraX / 2),
         rowOff: Math.round(extraY / 2),
       };
+    }
+
+    const CRC32_TABLE = (() => {
+      const tbl = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+          c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        tbl[i] = c >>> 0;
+      }
+      return tbl;
+    })();
+
+    function computeCrc32(bytes) {
+      let crc = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) {
+        crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function getDosDateTime(dateObj = new Date()) {
+      const year = Math.max(1980, dateObj.getFullYear());
+      const dosDate = ((year - 1980) << 9) | ((dateObj.getMonth() + 1) << 5) | dateObj.getDate();
+      const dosTime = (dateObj.getHours() << 11) | (dateObj.getMinutes() << 5) | Math.floor(dateObj.getSeconds() / 2);
+      return { dosDate, dosTime };
+    }
+
+    function buildZipBlob(entries, mimeType = "application/zip") {
+      const encoder = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      entries.forEach((entry) => {
+        const cleanPath = String(entry.path || "").replace(/^\/+/, "");
+        const nameBytes = encoder.encode(cleanPath);
+        const dataBytes = entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data);
+        const crc = computeCrc32(dataBytes);
+        const { dosDate, dosTime } = getDosDateTime(entry.date || new Date());
+
+        const localHeader = new Uint8Array(30 + nameBytes.length);
+        const ldv = new DataView(localHeader.buffer);
+        ldv.setUint32(0, 0x04034b50, true);
+        ldv.setUint16(4, 20, true);
+        ldv.setUint16(6, 0x0800, true);
+        ldv.setUint16(8, 0, true);
+        ldv.setUint16(10, dosTime, true);
+        ldv.setUint16(12, dosDate, true);
+        ldv.setUint32(14, crc, true);
+        ldv.setUint32(18, dataBytes.length, true);
+        ldv.setUint32(22, dataBytes.length, true);
+        ldv.setUint16(26, nameBytes.length, true);
+        ldv.setUint16(28, 0, true);
+        localHeader.set(nameBytes, 30);
+
+        localParts.push(localHeader, dataBytes);
+
+        const centralHeader = new Uint8Array(46 + nameBytes.length);
+        const cdv = new DataView(centralHeader.buffer);
+        cdv.setUint32(0, 0x02014b50, true);
+        cdv.setUint16(4, 20, true);
+        cdv.setUint16(6, 20, true);
+        cdv.setUint16(8, 0x0800, true);
+        cdv.setUint16(10, 0, true);
+        cdv.setUint16(12, dosTime, true);
+        cdv.setUint16(14, dosDate, true);
+        cdv.setUint32(16, crc, true);
+        cdv.setUint32(20, dataBytes.length, true);
+        cdv.setUint32(24, dataBytes.length, true);
+        cdv.setUint16(28, nameBytes.length, true);
+        cdv.setUint16(30, 0, true);
+        cdv.setUint16(32, 0, true);
+        cdv.setUint16(34, 0, true);
+        cdv.setUint16(36, 0, true);
+        cdv.setUint32(38, 0, true);
+        cdv.setUint32(42, offset, true);
+        centralHeader.set(nameBytes, 46);
+
+        centralParts.push(centralHeader);
+        offset += localHeader.length + dataBytes.length;
+      });
+
+      const centralDirSize = centralParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new Uint8Array(22);
+      const edv = new DataView(eocd.buffer);
+      edv.setUint32(0, 0x06054b50, true);
+      edv.setUint16(4, 0, true);
+      edv.setUint16(6, 0, true);
+      edv.setUint16(8, entries.length, true);
+      edv.setUint16(10, entries.length, true);
+      edv.setUint32(12, centralDirSize, true);
+      edv.setUint32(16, offset, true);
+      edv.setUint16(20, 0, true);
+
+      return new Blob([...localParts, ...centralParts, eocd], { type: mimeType });
     }
 
     function buildRealXlsxSixPerPageBlob(rawProj, items) {
@@ -3558,6 +3531,84 @@
       schedulePersistPhotosToIDB(false);
     }
 
+    function buildBoardSnapshotFromPhotoInput() {
+      return {
+        project: pEls.project.value,
+        builder: pEls.builder.value,
+        contractor: pEls.contractor.value,
+        item: pEls.item.value,
+        location: pEls.location.value,
+        inspector: pEls.inspector.value,
+        witness: pEls.witness.value,
+        status: pEls.status.value,
+        statusOther: pEls.statusOther.value,
+        bgMode: pEls.bgMode.value,
+      };
+    }
+
+    function batchApplyBoardToSelected(overwriteExisting = false) {
+      const selectedList = photos.filter((p) => p.selected);
+      if (selectedList.length === 0) {
+        camStatus.textContent = "請先勾選要加入小白板的照片（點縮圖右上角圓圈，或按「全選」）。";
+        return;
+      }
+
+      const targets = overwriteExisting
+        ? selectedList
+        : selectedList.filter((p) => p.skipBoardOverlay);
+
+      if (targets.length === 0) {
+        camStatus.textContent = `已勾選的 ${selectedList.length} 張照片皆已有小白板；若要統一覆寫請按「批次覆蓋小白板」。`;
+        return;
+      }
+
+      const stamp = nowTimeStr();
+      const boardSnap = buildBoardSnapshotFromPhotoInput();
+      targets.forEach((item) => {
+        item.skipBoardOverlay = false;
+        item.board = Object.assign({}, boardSnap);
+        if (!item.timeStr) item.timeStr = stamp;
+      });
+
+      refreshEditTabState();
+      refreshPreviewBoard();
+      renderGallery();
+      schedulePersistPhotosToIDB(true);
+
+      const skippedCount = selectedList.length - targets.length;
+      if (overwriteExisting) {
+        camStatus.textContent = `已批次覆蓋更新 ${targets.length} 張照片的小白板內容。`;
+      } else {
+        camStatus.textContent = skippedCount > 0
+          ? `已為 ${targets.length} 張尚未加白板的照片加入小白板（略過 ${skippedCount} 張已有白板）。`
+          : `已批次為 ${targets.length} 張照片加入小白板。`;
+      }
+    }
+
+    function batchRemoveBoardFromSelected() {
+      const selectedList = photos.filter((p) => p.selected);
+      if (selectedList.length === 0) {
+        camStatus.textContent = "請先勾選要移除小白板的照片（點縮圖右上角圓圈）。";
+        return;
+      }
+
+      let changed = 0;
+      selectedList.forEach((item) => {
+        if (!item.skipBoardOverlay) {
+          item.skipBoardOverlay = true;
+          changed++;
+        }
+      });
+
+      refreshEditTabState();
+      refreshPreviewBoard();
+      renderGallery();
+      schedulePersistPhotosToIDB(true);
+      camStatus.textContent = changed > 0
+        ? `已批次移除 ${changed} 張照片的小白板。`
+        : "所選照片目前皆未加入小白板。";
+    }
+
     function clearAllPhotos() {
       photos = [];
       previewId = null;
@@ -3589,10 +3640,45 @@
     btnCloseExport.addEventListener("click", () => {
       exportDrawer.classList.remove("open");
     });
-    btnExportZipLocation.addEventListener("click", () => exportZipGrouped("location"));
-    btnExportZipStatus.addEventListener("click", () => exportZipGrouped("status"));
     btnExportPrintReport.addEventListener("click", exportPrintablePhotoReport);
     btnExportExcelSheet.addEventListener("click", exportExcelSixPerPage);
+
+    btnAddBoardToPhoto.addEventListener("click", () => {
+      const item = photos.find((p) => p.id === editingId);
+      if (!item) return;
+      item.skipBoardOverlay = false;
+      item.board = {
+        project: pEls.project.value,
+        builder: pEls.builder.value,
+        contractor: pEls.contractor.value,
+        item: pEls.item.value,
+        location: pEls.location.value,
+        inspector: pEls.inspector.value,
+        witness: pEls.witness.value,
+        status: pEls.status.value,
+        statusOther: pEls.statusOther.value,
+        bgMode: pEls.bgMode.value,
+      };
+      if (!item.timeStr) {
+        item.timeStr = nowTimeStr();
+      }
+      refreshEditTabState();
+      refreshPreviewBoard();
+      renderGallery();
+      schedulePersistPhotosToIDB(true);
+      camStatus.textContent = "已手動為此張照片加入小白板，可繼續調整欄位內容。";
+    });
+
+    btnRemoveBoardFromPhoto.addEventListener("click", () => {
+      const item = photos.find((p) => p.id === editingId);
+      if (!item) return;
+      item.skipBoardOverlay = true;
+      refreshEditTabState();
+      refreshPreviewBoard();
+      renderGallery();
+      schedulePersistPhotosToIDB(true);
+      camStatus.textContent = "已移除此張照片的小白板。";
+    });
 
     btnFinishEdit.addEventListener("click", () => {
       editingId = null;
@@ -3643,6 +3729,9 @@
     });
     btnToggleAll.addEventListener("click", toggleSelectAll);
     btnSavePhoto.addEventListener("click", saveSelectedPhotosToAlbum);
+    btnBatchAddBoard.addEventListener("click", () => batchApplyBoardToSelected(false));
+    btnBatchOverwriteBoard.addEventListener("click", () => batchApplyBoardToSelected(true));
+    btnBatchRemoveBoard.addEventListener("click", batchRemoveBoardFromSelected);
     btnClearList.addEventListener("click", clearAllPhotos);
 
     cameraStage.addEventListener("click", (ev) => {
