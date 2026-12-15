@@ -3362,18 +3362,16 @@
       const perPage = 6;
       const totalPages = Math.ceil(items.length / perPage);
 
-      // 每張卡片佔 4 列：標頭列 + 照片列 + 備註列 + 間隔列
-      // 每頁共 1（頁首）+ 1（空列）+ 3 * 4（三列卡片）+ 1（頁底空列）= 15 列
-      const rowsPerPage = 15;
+      // 每頁共 1（頁首）+ 1（空列）+ 3 * 3（三列卡片：標頭 + 照片 + 備註）= 11 列
+      const rowsPerPage = 11;
       const rowXmlList = [];
       const mergeCells = [];
       const anchors = [];
 
       // 5 欄：A(0), B(1), C(2: 中間窄分隔欄), D(3), E(4)
-      // 每組雙欄寬度約 54 字元（約 383 px），照片列高 186pt（約 248 px），貼齊框邊減少留白
-      const colWidths = [16, 38, 1.8, 16, 38];
-      const cardBoxWidthPx = 376;
-      const cardBoxHeightPx = 242;
+      const colWidths = [10.6, 26.66, 1.8, 10.6, 26.66];
+      const photoBoxWidthPx = 315;
+      const photoBoxHeightPx = 236;
       const emuPerPx = 9525;
 
       function cellXml(colIdx, rowOneBased, val, styleIdx, type = "s") {
@@ -3387,15 +3385,14 @@
         return `<c r="${ref}" s="${styleIdx}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(val)}</t></is></c>`;
       }
 
-      function fitCoverOrContain(natW, natH, boxW, boxH) {
+      function fitPhotoBox(natW, natH, boxW, boxH) {
         const w = (natW && natH) ? natW : boxW;
         const h = (natW && natH) ? natH : boxH;
-        // 讓照片盡量撐滿卡片框（略微放大貼邊，避免左右/上下出現大塊留白）
-        const scale = Math.max((boxW - 4) / w, (boxH - 4) / h);
-        const drawW = Math.max(80, Math.round(w * scale));
-        const drawH = Math.max(80, Math.round(h * scale));
-        const padX = Math.max(1, Math.round((boxW - drawW) / 2));
-        const padY = Math.max(1, Math.round((boxH - drawH) / 2));
+        const scale = Math.min(boxW / w, boxH / h);
+        const drawW = Math.max(60, Math.round(w * scale));
+        const drawH = Math.max(60, Math.round(h * scale));
+        const padX = Math.max(0, Math.round((boxW - drawW) / 2));
+        const padY = Math.max(0, Math.round((boxH - drawH) / 2));
         return { drawW, drawH, padX, padY };
       }
 
@@ -3403,7 +3400,7 @@
         const slice = items.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
         const pageStartRow = pageIdx * rowsPerPage + 1;
 
-        // 頁首列：A1:E1 統一深藍底色，左側工程名稱，右側頁碼
+        // 頁首列：A1:D1 合併工程名稱，E1 顯示頁碼
         const titleRow = pageStartRow;
         mergeCells.push(`A${titleRow}:D${titleRow}`);
         const titleCells = [
@@ -3415,7 +3412,7 @@
         ];
         rowXmlList.push(`<row r="${titleRow}" ht="24" customHeight="1">${titleCells.join("")}</row>`);
 
-        // 緊湊空列
+        // 頁首下方窄空列
         const topGapRow = pageStartRow + 1;
         rowXmlList.push(`<row r="${topGapRow}" ht="4" customHeight="1">${cellXml(0, topGapRow, "", 0)}</row>`);
 
@@ -3424,13 +3421,12 @@
           const rightIt = slice[rIdx * 2 + 1] || null;
           if (!leftIt && !rightIt) continue;
 
-          const baseRow = pageStartRow + 2 + rIdx * 4;
+          const baseRow = pageStartRow + 2 + rIdx * 3;
           const headRow = baseRow;
           const photoRow = baseRow + 1;
           const remarkRow = baseRow + 2;
-          const gapRow = baseRow + 3;
 
-          // 卡片標頭列：左卡 A..B、右卡 D..E
+          // 標頭列：左卡 A..B、右卡 D..E
           const hCells = [];
           if (leftIt) {
             hCells.push(cellXml(0, headRow, `#${leftIt.index} ${leftIt.status}`, 3));
@@ -3445,7 +3441,7 @@
           } else {
             hCells.push(cellXml(3, headRow, "", 0), cellXml(4, headRow, "", 0));
           }
-          rowXmlList.push(`<row r="${headRow}" ht="20" customHeight="1">${hCells.join("")}</row>`);
+          rowXmlList.push(`<row r="${headRow}" ht="20.05" customHeight="1">${hCells.join("")}</row>`);
 
           // 照片列：合併 A..B 與 D..E
           mergeCells.push(`A${photoRow}:B${photoRow}`);
@@ -3457,10 +3453,10 @@
             cellXml(3, photoRow, "", 5),
             cellXml(4, photoRow, "", 5),
           ];
-          rowXmlList.push(`<row r="${photoRow}" ht="186" customHeight="1">${pCells.join("")}</row>`);
+          rowXmlList.push(`<row r="${photoRow}" ht="177" customHeight="1">${pCells.join("")}</row>`);
 
           if (leftIt) {
-            const box = fitCoverOrContain(leftIt.imgWidth, leftIt.imgHeight, cardBoxWidthPx, cardBoxHeightPx);
+            const box = fitPhotoBox(leftIt.imgWidth, leftIt.imgHeight, photoBoxWidthPx, photoBoxHeightPx);
             anchors.push({
               mediaIndex: leftIt.mediaIndex,
               name: `Photo_${leftIt.index}`,
@@ -3474,7 +3470,7 @@
           }
 
           if (rightIt) {
-            const box = fitCoverOrContain(rightIt.imgWidth, rightIt.imgHeight, cardBoxWidthPx, cardBoxHeightPx);
+            const box = fitPhotoBox(rightIt.imgWidth, rightIt.imgHeight, photoBoxWidthPx, photoBoxHeightPx);
             anchors.push({
               mediaIndex: rightIt.mediaIndex,
               name: `Photo_${rightIt.index}`,
@@ -3487,7 +3483,7 @@
             });
           }
 
-          // 備註列：合併 A..B 與 D..E，留出乾淨填寫／手寫高度
+          // 備註列：合併 A..B 與 D..E
           mergeCells.push(`A${remarkRow}:B${remarkRow}`);
           mergeCells.push(`D${remarkRow}:E${remarkRow}`);
           const rCells = [
@@ -3497,14 +3493,8 @@
             cellXml(3, remarkRow, "備註：", 6),
             cellXml(4, remarkRow, "", 6),
           ];
-          rowXmlList.push(`<row r="${remarkRow}" ht="20" customHeight="1">${rCells.join("")}</row>`);
-
-          // 三列卡片之間的緊湊間隔列
-          rowXmlList.push(`<row r="${gapRow}" ht="5" customHeight="1">${cellXml(0, gapRow, "", 0)}</row>`);
+          rowXmlList.push(`<row r="${remarkRow}" ht="31" customHeight="1">${rCells.join("")}</row>`);
         }
-
-        const pageEndGapRow = pageStartRow + rowsPerPage - 1;
-        rowXmlList.push(`<row r="${pageEndGapRow}" ht="4" customHeight="1">${cellXml(0, pageEndGapRow, "", 0)}</row>`);
       }
 
       const colsXml = `<cols>` + colWidths.map((w, i) =>
@@ -3521,11 +3511,11 @@
   <sheetViews>
     <sheetView showGridLines="1" workbookViewId="0"/>
   </sheetViews>
-  <sheetFormatPr defaultRowHeight="16"/>
+  <sheetFormatPr defaultRowHeight="14.6"/>
   ${colsXml}
   <sheetData>${rowXmlList.join("")}</sheetData>
   ${mergeXml}
-  <pageMargins left="0.2" right="0.2" top="0.2" bottom="0.2" header="0.1" footer="0.1"/>
+  <pageMargins left="0.3" right="0.3" top="0.3" bottom="0.3" header="0.15" footer="0.15"/>
   <pageSetup paperSize="9" orientation="portrait" fitToPage="1" fitToWidth="1" fitToHeight="${totalPages === 1 ? 1 : 0}"/>
   <drawing r:id="rId1"/>
 </worksheet>`;
@@ -3639,7 +3629,7 @@
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-  <Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>
+  <Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-drawingml.drawing+xml"/>
 </Types>`;
 
       const zipEntries = [
