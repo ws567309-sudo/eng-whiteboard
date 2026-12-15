@@ -19,7 +19,6 @@
       border-radius: 10px;
     }
 
-    /* 相機與左下角小白板疊加區 */
     .camera-stage {
       position: relative;
       width: 100%;
@@ -32,7 +31,6 @@
       cursor: pointer;
     }
 
-    /* 全畫面拍照模式 */
     .camera-stage.fullscreen-mode {
       position: fixed;
       inset: 0;
@@ -73,7 +71,6 @@
       display: none;
     }
 
-    /* 原廠感快門閃光遮罩 */
     .shutter-flash-overlay {
       position: absolute;
       inset: 0;
@@ -88,18 +85,9 @@
     }
 
     @keyframes shutterFlashAnim {
-      0% {
-        background: #000000;
-        opacity: 0.92;
-      }
-      45% {
-        background: #ffffff;
-        opacity: 0.72;
-      }
-      100% {
-        background: #ffffff;
-        opacity: 0;
-      }
+      0% { background: #000000; opacity: 0.92; }
+      45% { background: #ffffff; opacity: 0.72; }
+      100% { background: #ffffff; opacity: 0; }
     }
 
     .placeholder {
@@ -115,7 +103,6 @@
       pointer-events: none;
     }
 
-    /* 點擊對焦框 */
     .focus-reticle {
       position: absolute;
       width: 68px;
@@ -137,7 +124,6 @@
       transform: scale(1);
     }
 
-    /* 取景框右上角精簡功能鍵（不遮擋左下小白板） */
     .stage-top-actions {
       position: absolute;
       top: 10px;
@@ -148,9 +134,7 @@
       gap: 8px;
     }
 
-    .stage-top-actions.active {
-      display: flex;
-    }
+    .stage-top-actions.active { display: flex; }
 
     .camera-stage.fullscreen-mode .stage-top-actions {
       top: 14px;
@@ -158,7 +142,6 @@
       z-index: 10002;
     }
 
-    /* 取景框底部中央純快門鍵 */
     .stage-shutter-wrap {
       position: absolute;
       left: 50%;
@@ -170,16 +153,13 @@
       justify-content: center;
     }
 
-    .stage-shutter-wrap.active {
-      display: flex;
-    }
+    .stage-shutter-wrap.active { display: flex; }
 
     .camera-stage.fullscreen-mode .stage-shutter-wrap {
       bottom: 18px;
       z-index: 10002;
     }
 
-    /* 縮放倍率按鈕與滑桿列 */
     .zoom-bar {
       display: none;
       flex-direction: column;
@@ -192,9 +172,7 @@
       margin-bottom: 10px;
     }
 
-    .zoom-bar.active {
-      display: flex;
-    }
+    .zoom-bar.active { display: flex; }
 
     .camera-stage.fullscreen-mode ~ .zoom-bar.active {
       position: fixed;
@@ -298,9 +276,7 @@
       transition: transform 0.1s ease;
     }
 
-    .shutter-circle-btn:active {
-      transform: scale(0.9);
-    }
+    .shutter-circle-btn:active { transform: scale(0.9); }
 
     .shutter-inner-dot {
       width: 42px;
@@ -311,9 +287,7 @@
       transition: transform 0.1s ease;
     }
 
-    .shutter-circle-btn:active .shutter-inner-dot {
-      transform: scale(0.88);
-    }
+    .shutter-circle-btn:active .shutter-inner-dot { transform: scale(0.88); }
 
     .stage-pill-btn {
       padding: 6px 12px;
@@ -327,7 +301,6 @@
       white-space: nowrap;
     }
 
-    /* 小白板固定在左下角，整體縮放 0.4 */
     .board-bl {
       position: absolute;
       left: 10px;
@@ -349,9 +322,7 @@
       transform-origin: left bottom;
     }
 
-    .board.solid-bg {
-      background: #ffffff;
-    }
+    .board.solid-bg { background: #ffffff; }
 
     .b-th, .b-td {
       border-bottom: 2px solid #1e3a8a;
@@ -360,9 +331,7 @@
       align-items: center;
     }
 
-    .b-last {
-      border-bottom: none;
-    }
+    .b-last { border-bottom: none; }
 
     .b-th {
       justify-content: center;
@@ -386,9 +355,7 @@
       white-space: pre-line;
     }
 
-    .b-time {
-      white-space: nowrap;
-    }
+    .b-time { white-space: nowrap; }
 
     .person-row {
       display: grid;
@@ -444,37 +411,12 @@
       cursor: not-allowed;
     }
 
-    .btn-primary {
-      background: #1e3a8a;
-      border-color: #1e3a8a;
-      color: #fff;
-    }
+    .btn-primary { background: #1e3a8a; border-color: #1e3a8a; color: #fff; }
+    .btn-save { background: #15803d; border-color: #15803d; color: #fff; }
+    .btn-export { background: #b45309; border-color: #b45309; color: #fff; }
+    .btn-edit { background: #0369a1; border-color: #0369a1; color: #fff; }
+    .btn-danger-soft { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
 
-    .btn-save {
-      background: #15803d;
-      border-color: #15803d;
-      color: #fff;
-    }
-
-    .btn-export {
-      background: #b45309;
-      border-color: #b45309;
-      color: #fff;
-    }
-
-    .btn-edit {
-      background: #0369a1;
-      border-color: #0369a1;
-      color: #fff;
-    }
-
-    .btn-danger-soft {
-      background: #fee2e2;
-      border-color: #fca5a5;
-      color: #991b1b;
-    }
-
-    /* 匯出設定面板 */
     .export-drawer {
       display: none;
       background: #fffbeb;
@@ -485,9 +427,7 @@
       margin-bottom: 10px;
     }
 
-    .export-drawer.open {
-      display: block;
-    }
+    .export-drawer.open { display: block; }
 
     .export-drawer-title {
       font-size: 13px;
@@ -507,9 +447,7 @@
     }
 
     @media (max-width: 480px) {
-      .export-grid {
-        grid-template-columns: 1fr;
-      }
+      .export-grid { grid-template-columns: 1fr; }
     }
 
     .export-opt-btn {
@@ -549,7 +487,6 @@
       word-break: break-word;
     }
 
-    /* 多張照片挑選區 */
     .gallery-title {
       font-size: 13px;
       font-weight: bold;
@@ -595,9 +532,7 @@
       box-shadow: 0 0 0 2px rgba(3, 105, 161, 0.35);
     }
 
-    .thumb-card.selected {
-      border-color: #15803d;
-    }
+    .thumb-card.selected { border-color: #15803d; }
 
     .thumb-card img {
       width: 100%;
@@ -641,9 +576,7 @@
       border: 1.5px solid #fff;
     }
 
-    .thumb-card.selected .thumb-check {
-      background: #15803d;
-    }
+    .thumb-card.selected .thumb-check { background: #15803d; }
 
     .thumb-edit-tag {
       position: absolute;
@@ -671,7 +604,6 @@
       text-overflow: ellipsis;
     }
 
-    /* 左右並排小分頁列 */
     .tab-bar {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -705,7 +637,6 @@
       color: #fff;
     }
 
-    /* 專案白板樣本列 */
     .preset-box {
       background: #f8fafc;
       border: 1px solid #cbd5e1;
@@ -713,6 +644,7 @@
       padding: 10px;
       margin-bottom: 12px;
     }
+
     .preset-label {
       font-size: 12px;
       font-weight: bold;
@@ -720,18 +652,21 @@
       margin-bottom: 6px;
       display: block;
     }
+
     .preset-controls {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
       align-items: center;
     }
+
     .preset-controls select {
       flex: 1 1 180px;
       width: auto;
       padding: 7px 8px;
       font-size: 14px;
     }
+
     .preset-controls button {
       padding: 7px 11px;
       font-size: 13px;
@@ -783,15 +718,15 @@
       text-align: center;
     }
 
-    .field {
-      margin-bottom: 10px;
-    }
+    .field { margin-bottom: 10px; }
+
     label {
       display: block;
       font-size: 13px;
       font-weight: bold;
       margin-bottom: 4px;
     }
+
     input, select, textarea {
       width: 100%;
       padding: 8px;
@@ -799,10 +734,12 @@
       box-sizing: border-box;
       font-family: inherit;
     }
+
     input[readonly] {
       background: #f8fafc;
       color: #334155;
     }
+
     .other-input {
       margin-top: 6px;
       display: none;
@@ -906,8 +843,8 @@
           <span>每頁 6 張（2 欄 × 3 列）滿框照片＋下方留白「備註：」欄位，可直接輸入或手寫</span>
         </button>
         <button type="button" class="export-opt-btn" id="btnExportExcelSheet">
-          <strong>匯出查驗清冊每頁 6 張（.xls 表格）</strong>
-          <span>採 2 欄 × 3 列卡片＋留白「備註：」欄位，可直接以 Excel 開啟</span>
+          <strong>匯出查驗清冊每頁 6 張（.xlsx 試算表）</strong>
+          <span>每頁 6 張（2 欄 × 3 列）等比內嵌照片＋留白「備註：」欄位，原生 .xlsx 格式</span>
         </button>
       </div>
       <div class="export-hint">
@@ -952,7 +889,7 @@
           <option value="item_first">項目優先：日期_查驗項目_查驗位置_查驗現況_序號</option>
           <option value="project_full">專案完整：工程名稱_日期時間_查驗位置_查驗現況_序號</option>
         </select>
-        <div class="naming-preview" id="namingPreview">預覽檔名：20261214_施工前_01.jpg</div>
+        <div class="naming-preview" id="namingPreview">預覽檔名：20261215_施工前_01.jpg</div>
       </div>
 
       <div class="section-sub">拍照前填寫用：只供「拍照／加入照片」時套用，修改這裡不會改到已拍好的照片。</div>
@@ -1515,6 +1452,20 @@
         arr[i] = bin.charCodeAt(i);
       }
       return arr;
+    }
+
+    function measureDataUrlDimensions(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          resolve({
+            width: img.naturalWidth || 1080,
+            height: img.naturalHeight || 1440,
+          });
+        };
+        img.onerror = () => resolve({ width: 1080, height: 1440 });
+        img.src = dataUrl;
+      });
     }
 
     function xmlEscape(str) {
@@ -3185,80 +3136,327 @@
       }
     }
 
-    function buildExcelSixPerPageBlob(rawProj, items) {
+    function excelStringCell(ref, val, styleId = 0) {
+      return `<c r="${ref}" s="${styleId}" t="inlineStr"><is><t>${xmlEscape(val)}</t></is></c>`;
+    }
+
+    function excelBlankCell(ref, styleId = 0) {
+      return `<c r="${ref}" s="${styleId}"/>`;
+    }
+
+    function computeFittedImageAnchor(item, slotBoxW, slotBoxH) {
+      const natW = Math.max(1, Number(item.width) || 1080);
+      const natH = Math.max(1, Number(item.height) || 1440);
+      const natRatio = natW / natH;
+      const boxRatio = slotBoxW / slotBoxH;
+
+      let cx = slotBoxW;
+      let cy = slotBoxH;
+      if (natRatio >= boxRatio) {
+        cx = slotBoxW;
+        cy = Math.round(slotBoxW / natRatio);
+      } else {
+        cy = slotBoxH;
+        cx = Math.round(slotBoxH * natRatio);
+      }
+
+      const extraX = Math.max(0, slotBoxW - cx);
+      const extraY = Math.max(0, slotBoxH - cy);
+      return {
+        cx,
+        cy,
+        colOff: Math.round(extraX / 2),
+        rowOff: Math.round(extraY / 2),
+      };
+    }
+
+    function buildRealXlsxSixPerPageBlob(rawProj, items) {
+      const encoder = new TextEncoder();
       const perPage = 6;
       const totalPages = Math.ceil(items.length / perPage);
-      let pagesHtml = "";
+
+      const rowsXml = [];
+      const mergesXml = [];
+      const rowBreaksXml = [];
+      const drawings = [];
+
+      let currentRow = 1;
+      const colWidthChars = 22;
+      const photoRowHeightPt = 184;
+      const photoRowHeightEmu = Math.round(photoRowHeightPt * 12700);
+      const mergedTwoColWidthEmu = Math.round(colWidthChars * 2 * 7 * 9525);
+      const padEmu = 45000;
+      const slotBoxW = Math.max(200000, mergedTwoColWidthEmu - padEmu * 2);
+      const slotBoxH = Math.max(200000, photoRowHeightEmu - padEmu * 2);
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
         const slice = items.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
-        const pageBreakStyle = pageIdx > 0 ? "page-break-before: always;" : "";
 
-        let rowsHtml = `
-          <tr style="height:28px;background:#1e3a8a;color:#ffffff;font-weight:bold;">
-            <td colspan="4" style="border:1px solid #1e3a8a;padding:6px 8px;font-size:11pt;text-align:left;">
-              ${xmlEscape(rawProj)} — 工程查驗清冊（每頁6張）
-            </td>
-            <td style="border:1px solid #1e3a8a;padding:6px 8px;font-size:10pt;text-align:right;">
-              第${pageIdx + 1}頁 / 共${totalPages}頁
-            </td>
-          </tr>
-          <tr style="height:6px;"><td colspan="5"></td></tr>
-        `;
+        const titleRow = currentRow;
+        rowsXml.push(
+          `<row r="${titleRow}" ht="26" customHeight="1">` +
+          excelStringCell(`A${titleRow}`, `${rawProj} — 工程查驗清冊（每頁6張）`, 1) +
+          excelBlankCell(`B${titleRow}`, 1) +
+          excelBlankCell(`C${titleRow}`, 6) +
+          excelStringCell(`D${titleRow}`, `第 ${pageIdx + 1} 頁 / 共 ${totalPages} 頁`, 2) +
+          excelBlankCell(`E${titleRow}`, 2) +
+          `</row>`
+        );
+        mergesXml.push(`<mergeCell ref="A${titleRow}:B${titleRow}"/>`);
+        mergesXml.push(`<mergeCell ref="D${titleRow}:E${titleRow}"/>`);
+        currentRow++;
+
+        rowsXml.push(`<row r="${currentRow}" ht="6" customHeight="1">${excelBlankCell(`A${currentRow}`, 0)}</row>`);
+        currentRow++;
 
         for (let rIdx = 0; rIdx < 3; rIdx++) {
           const leftIt = slice[rIdx * 2] || null;
           const rightIt = slice[rIdx * 2 + 1] || null;
           if (!leftIt && !rightIt) continue;
 
-          rowsHtml += `
-            <tr style="height:22px;background:#1e3a8a;color:#ffffff;font-weight:bold;text-align:center;">
-              <td colspan="2" style="border:1px solid #cbd5e1;padding:4px 6px;">
-                ${leftIt ? xmlEscape(`#${leftIt.index} ${leftIt.status}`) : ""}
-              </td>
-              <td style="width:10px;"></td>
-              <td colspan="2" style="border:1px solid #cbd5e1;padding:4px 6px;">
-                ${rightIt ? xmlEscape(`#${rightIt.index} ${rightIt.status}`) : ""}
-              </td>
-            </tr>
-            <tr style="height:205px;background:#ffffff;text-align:center;vertical-align:middle;">
-              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px;width:280px;height:205px;">
-                ${leftIt ? `<img src="${leftIt.dataUrl}" width="264" height="190" style="width:264px;height:190px;object-fit:contain;" />` : ""}
-              </td>
-              <td style="width:10px;"></td>
-              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px;width:280px;height:205px;">
-                ${rightIt ? `<img src="${rightIt.dataUrl}" width="264" height="190" style="width:264px;height:190px;object-fit:contain;" />` : ""}
-              </td>
-            </tr>
-            <tr style="height:34px;background:#f8fafc;text-align:left;vertical-align:middle;font-weight:bold;">
-              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px 8px;">備註：</td>
-              <td style="width:10px;"></td>
-              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px 8px;">備註：</td>
-            </tr>
-          `;
+          const headRow = currentRow;
+          rowsXml.push(
+            `<row r="${headRow}" ht="20" customHeight="1">` +
+            excelStringCell(`A${headRow}`, leftIt ? `#${leftIt.index} ${leftIt.status}` : "", 3) +
+            excelBlankCell(`B${headRow}`, 3) +
+            excelBlankCell(`C${headRow}`, 0) +
+            excelStringCell(`D${headRow}`, rightIt ? `#${rightIt.index} ${rightIt.status}` : "", 3) +
+            excelBlankCell(`E${headRow}`, 3) +
+            `</row>`
+          );
+          mergesXml.push(`<mergeCell ref="A${headRow}:B${headRow}"/>`);
+          mergesXml.push(`<mergeCell ref="D${headRow}:E${headRow}"/>`);
+          currentRow++;
+
+          const imgRow = currentRow;
+          rowsXml.push(
+            `<row r="${imgRow}" ht="${photoRowHeightPt}" customHeight="1">` +
+            excelBlankCell(`A${imgRow}`, 4) +
+            excelBlankCell(`B${imgRow}`, 4) +
+            excelBlankCell(`C${imgRow}`, 0) +
+            excelBlankCell(`D${imgRow}`, 4) +
+            excelBlankCell(`E${imgRow}`, 4) +
+            `</row>`
+          );
+          mergesXml.push(`<mergeCell ref="A${imgRow}:B${imgRow}"/>`);
+          mergesXml.push(`<mergeCell ref="D${imgRow}:E${imgRow}"/>`);
+
+          if (leftIt) {
+            const fit = computeFittedImageAnchor(leftIt, slotBoxW, slotBoxH);
+            drawings.push({
+              item: leftIt,
+              fromCol: 0,
+              fromRow: imgRow - 1,
+              colOff: padEmu + fit.colOff,
+              rowOff: padEmu + fit.rowOff,
+              cx: fit.cx,
+              cy: fit.cy,
+            });
+          }
+          if (rightIt) {
+            const fit = computeFittedImageAnchor(rightIt, slotBoxW, slotBoxH);
+            drawings.push({
+              item: rightIt,
+              fromCol: 3,
+              fromRow: imgRow - 1,
+              colOff: padEmu + fit.colOff,
+              rowOff: padEmu + fit.rowOff,
+              cx: fit.cx,
+              cy: fit.cy,
+            });
+          }
+          currentRow++;
+
+          const noteRow = currentRow;
+          rowsXml.push(
+            `<row r="${noteRow}" ht="30" customHeight="1">` +
+            excelStringCell(`A${noteRow}`, "備註：", 5) +
+            excelBlankCell(`B${noteRow}`, 5) +
+            excelBlankCell(`C${noteRow}`, 0) +
+            excelStringCell(`D${noteRow}`, "備註：", 5) +
+            excelBlankCell(`E${noteRow}`, 5) +
+            `</row>`
+          );
+          mergesXml.push(`<mergeCell ref="A${noteRow}:B${noteRow}"/>`);
+          mergesXml.push(`<mergeCell ref="D${noteRow}:E${noteRow}"/>`);
+          currentRow++;
+
+          rowsXml.push(`<row r="${currentRow}" ht="6" customHeight="1">${excelBlankCell(`A${currentRow}`, 0)}</row>`);
+          currentRow++;
         }
 
-        pagesHtml += `
-          <table cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-family:'Microsoft JhengHei',sans-serif;${pageBreakStyle}">
-            ${rowsHtml}
-          </table>
-        `;
+        if (pageIdx < totalPages - 1) {
+          rowBreaksXml.push(`<brk id="${currentRow - 1}" min="0" max="16383" man="1" pt="0"/>`);
+        }
       }
 
-      const fullHtml = `
-        <html xmlns:o="urn:schemas-microsoft-com:office:office"
-              xmlns:x="urn:schemas-microsoft-com:office:excel"
-              xmlns="http://www.w3.org/TR/REC-html40">
-        <head>
-          <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-        </head>
-        <body>${pagesHtml}</body>
-        </html>
-      `;
+      const zipEntries = [];
 
-      return new Blob(["\uFEFF" + fullHtml], {
-        type: "application/vnd.ms-excel;charset=utf-8",
+      const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="jpeg" ContentType="image/jpeg"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+  <Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>
+</Types>`;
+      zipEntries.push({ path: "[Content_Types].xml", data: encoder.encode(contentTypesXml) });
+
+      const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+      zipEntries.push({ path: "_rels/.rels", data: encoder.encode(rootRelsXml) });
+
+      const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="查驗清冊(每頁6張)" sheetId="1" r:id="rId1"/>
+  </sheets>
+</workbook>`;
+      zipEntries.push({ path: "xl/workbook.xml", data: encoder.encode(workbookXml) });
+
+      const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+      zipEntries.push({ path: "xl/_rels/workbook.xml.rels", data: encoder.encode(workbookRelsXml) });
+
+      const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="4">
+    <font><sz val="10"/><name val="Microsoft JhengHei"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/></font>
+    <font><sz val="10"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/></font>
+    <font><b/><sz val="10"/><color rgb="FF0F172A"/><name val="Microsoft JhengHei"/></font>
+  </fonts>
+  <fills count="4">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
+  </fills>
+  <borders count="3">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FF94A3B8"/></left>
+      <right style="thin"><color rgb="FF94A3B8"/></right>
+      <top style="thin"><color rgb="FF94A3B8"/></top>
+      <bottom style="thin"><color rgb="FF94A3B8"/></bottom>
+      <diagonal/>
+    </border>
+    <border>
+      <left/><right/>
+      <top style="thin"><color rgb="FF94A3B8"/></top>
+      <bottom style="thin"><color rgb="FF94A3B8"/></bottom>
+      <diagonal/>
+    </border>
+  </borders>
+  <cellXfs count="7">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="2" applyFont="1" applyFill="1" applyBorder="1"/>
+  </cellXfs>
+</styleSheet>`;
+      zipEntries.push({ path: "xl/styles.xml", data: encoder.encode(stylesXml) });
+
+      const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+           xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheetViews>
+    <sheetView view="pageLayout" workbookViewId="0"/>
+  </sheetViews>
+  <sheetFormatPr defaultRowHeight="18"/>
+  <cols>
+    <col min="1" max="1" width="${colWidthChars}" customWidth="1"/>
+    <col min="2" max="2" width="${colWidthChars}" customWidth="1"/>
+    <col min="3" max="3" width="2.5" customWidth="1"/>
+    <col min="4" max="4" width="${colWidthChars}" customWidth="1"/>
+    <col min="5" max="5" width="${colWidthChars}" customWidth="1"/>
+  </cols>
+  <sheetData>
+    ${rowsXml.join("\n    ")}
+  </sheetData>
+  ${mergesXml.length > 0 ? `<mergeCells count="${mergesXml.length}">${mergesXml.join("")}</mergeCells>` : ""}
+  ${rowBreaksXml.length > 0 ? `<rowBreaks count="${rowBreaksXml.length}" manualBreakCount="${rowBreaksXml.length}">${rowBreaksXml.join("")}</rowBreaks>` : ""}
+  <pageMargins left="0.35" right="0.35" top="0.35" bottom="0.35" header="0.2" footer="0.2"/>
+  <pageSetup paperSize="9" orientation="portrait" fitToPage="1" fitToWidth="1" fitToHeight="0"/>
+  <drawing r:id="rId1"/>
+</worksheet>`;
+      zipEntries.push({ path: "xl/worksheets/sheet1.xml", data: encoder.encode(sheetXml) });
+
+      const sheetRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>
+</Relationships>`;
+      zipEntries.push({ path: "xl/worksheets/_rels/sheet1.xml.rels", data: encoder.encode(sheetRelsXml) });
+
+      const drawingAnchors = [];
+      const drawingRels = [];
+
+      drawings.forEach((d, idx) => {
+        const mediaName = `image${idx + 1}.jpeg`;
+        const rId = `rId${idx + 1}`;
+        zipEntries.push({
+          path: `xl/media/${mediaName}`,
+          data: dataUrlToUint8Array(d.item.dataUrl),
+        });
+        drawingRels.push(
+          `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${mediaName}"/>`
+        );
+        drawingAnchors.push(`
+  <xdr:oneCellAnchor>
+    <xdr:from>
+      <xdr:col>${d.fromCol}</xdr:col>
+      <xdr:colOff>${d.colOff}</xdr:colOff>
+      <xdr:row>${d.fromRow}</xdr:row>
+      <xdr:rowOff>${d.rowOff}</xdr:rowOff>
+    </xdr:from>
+    <xdr:ext cx="${d.cx}" cy="${d.cy}"/>
+    <xdr:pic>
+      <xdr:nvPicPr>
+        <xdr:cNvPr id="${idx + 2}" name="${xmlEscape(d.item.fileName)}"/>
+        <xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr>
+      </xdr:nvPicPr>
+      <xdr:blipFill>
+        <a:blip r:embed="${rId}"/>
+        <a:stretch><a:fillRect/></a:stretch>
+      </xdr:blipFill>
+      <xdr:spPr>
+        <a:xfrm>
+          <a:off x="0" y="0"/>
+          <a:ext cx="${d.cx}" cy="${d.cy}"/>
+        </a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+      </xdr:spPr>
+    </xdr:pic>
+    <xdr:clientData/>
+  </xdr:oneCellAnchor>`);
       });
+
+      const drawingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+          xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  ${drawingAnchors.join("\n")}
+</xdr:wsDr>`;
+      zipEntries.push({ path: "xl/drawings/drawing1.xml", data: encoder.encode(drawingXml) });
+
+      const drawingRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  ${drawingRels.join("\n  ")}
+</Relationships>`;
+      zipEntries.push({ path: "xl/drawings/_rels/drawing1.xml.rels", data: encoder.encode(drawingRelsXml) });
+
+      return buildZipBlob(zipEntries);
     }
 
     async function exportExcelSixPerPage() {
@@ -3270,7 +3468,7 @@
       }
 
       isBusyExporting = true;
-      camStatus.textContent = `正在產生查驗清冊（每頁 6 張，共 ${targets.length} 張），請稍候...`;
+      camStatus.textContent = `正在產生等比排版 .xlsx 查驗清冊（每頁 6 張，共 ${targets.length} 張），請稍候...`;
 
       try {
         const usedNames = new Set();
@@ -3278,23 +3476,26 @@
         for (let i = 0; i < targets.length; i++) {
           const p = targets[i];
           const dataUrl = await compositePhotoWithBoard(p, 0.88, 900);
+          const dims = await measureDataUrlDimensions(dataUrl);
           const fileName = buildFormattedPhotoFilename(p.board, p.timeStr, i + 1, usedNames);
           items.push({
             index: i + 1,
             dataUrl,
+            width: dims.width,
+            height: dims.height,
             fileName,
             status: getResolvedStatusText(p.board.status, p.board.statusOther),
           });
         }
 
         const rawProj = String(targets[0].board.project || "").trim() || "工程查驗清冊";
-        const xlsBlob = buildExcelSixPerPageBlob(rawProj, items);
+        const xlsxBlob = buildRealXlsxSixPerPageBlob(rawProj, items);
         const { dateTimePart } = parseCompactDateAndTime(nowTimeStr());
         const projPrefix = sanitizeFileSegment(rawProj, 20) || "工程查驗";
-        const xlsFilename = `${projPrefix}_工程查驗清冊_每頁6張_${dateTimePart}.xls`;
+        const xlsxFilename = `${projPrefix}_工程查驗清冊_每頁6張_${dateTimePart}.xlsx`;
 
-        triggerBlobDownload(xlsBlob, xlsFilename);
-        camStatus.textContent = `已匯出「${xlsFilename}」（每頁 6 張 2×3 格子＋留白備註欄，可直接以 Excel 開啟）。`;
+        triggerBlobDownload(xlsxBlob, xlsxFilename);
+        camStatus.textContent = `已匯出「${xlsxFilename}」（第 4/8/12 列高 188pt 等比放大置中，C1 已補齊藍底）。`;
       } catch (err) {
         camStatus.textContent = `查驗清冊匯出失敗：${err && err.message ? err.message : "請重試"}`;
       } finally {
