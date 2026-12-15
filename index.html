@@ -3181,10 +3181,12 @@
 
       let currentRow = 1;
       const colWidthChars = 22;
-      const photoRowHeightPt = 184;
+      const photoRowHeightPt = 186;
       const photoRowHeightEmu = Math.round(photoRowHeightPt * 12700);
-      const mergedTwoColWidthEmu = Math.round(colWidthChars * 2 * 7 * 9525);
-      const padEmu = 45000;
+      // 11pt 微軟正黑體下，Excel 欄寬 22 字元實際像素約 150px（兩欄合併約 300px）
+      const singleColWidthEmu = Math.round(150 * 9525);
+      const mergedTwoColWidthEmu = singleColWidthEmu * 2;
+      const padEmu = 42000;
       const slotBoxW = Math.max(200000, mergedTwoColWidthEmu - padEmu * 2);
       const slotBoxH = Math.max(200000, photoRowHeightEmu - padEmu * 2);
 
@@ -3381,7 +3383,8 @@
     ${rowsXml.join("\n    ")}
   </sheetData>
   ${mergesXml.length > 0 ? `<mergeCells count="${mergesXml.length}">${mergesXml.join("")}</mergeCells>` : ""}
-  <pageMargins left="0.35" right="0.35" top="0.35" bottom="0.35" header="0.2" footer="0.2"/>
+  <printOptions horizontalCentered="1" verticalCentered="1"/>
+  <pageMargins left="0.35433" right="0.35433" top="0.35433" bottom="0.23622" header="0.19685" footer="0.19685"/>
   <pageSetup paperSize="9" orientation="portrait" fitToPage="1" fitToWidth="1" fitToHeight="0"/>
   <drawing r:id="rId1"/>
 </worksheet>`;
@@ -3407,7 +3410,9 @@
           `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${mediaName}"/>`
         );
 
-        const singleColWidthEmu = Math.round(colWidthChars * 7 * 9525);
+        const fromColOffset = d.colOff >= singleColWidthEmu ? 1 : 0;
+        const actualFromCol = d.fromCol + fromColOffset;
+        const actualFromColOff = d.colOff - fromColOffset * singleColWidthEmu;
         const endX = d.colOff + d.cx;
         const toCol = endX >= singleColWidthEmu ? d.fromCol + 1 : d.fromCol;
         const toColOff = endX >= singleColWidthEmu ? endX - singleColWidthEmu : endX;
@@ -3419,8 +3424,8 @@
         drawingAnchors.push(`
   <xdr:twoCellAnchor>
     <xdr:from>
-      <xdr:col>${d.fromCol}</xdr:col>
-      <xdr:colOff>${d.colOff}</xdr:colOff>
+      <xdr:col>${actualFromCol}</xdr:col>
+      <xdr:colOff>${actualFromColOff}</xdr:colOff>
       <xdr:row>${d.fromRow}</xdr:row>
       <xdr:rowOff>${d.rowOff}</xdr:rowOff>
     </xdr:from>
@@ -3504,7 +3509,7 @@
         const xlsxFilename = `${projPrefix}_工程查驗清冊_每頁6張_${dateTimePart}.xlsx`;
 
         triggerBlobDownload(xlsxBlob, xlsxFilename);
-        camStatus.textContent = `已匯出「${xlsxFilename}」（第 4/8/12 列高 188pt 等比放大置中，C1 已補齊藍底）。`;
+        camStatus.textContent = `已匯出「${xlsxFilename}」（已依實際欄寬等比滿格置中排版）。`;
       } catch (err) {
         camStatus.textContent = `查驗清冊匯出失敗：${err && err.message ? err.message : "請重試"}`;
       } finally {
