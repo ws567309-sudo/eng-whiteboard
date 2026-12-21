@@ -80,6 +80,17 @@
       display: none;
     }
 
+    #previewAnnotCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      z-index: 2;
+      display: none;
+    }
+
     .shutter-flash-overlay {
       position: absolute;
       inset: 0;
@@ -784,6 +795,118 @@
       margin-top: 6px;
       display: none;
     }
+  
+    /* === 單張照片標註 Modal === */
+    .annot-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 12000;
+      background: rgba(15, 23, 42, 0.94);
+      display: none;
+      flex-direction: column;
+      padding: 10px;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .annot-modal.open {
+      display: flex;
+    }
+    .annot-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: bold;
+      padding: 6px 4px 10px 4px;
+      flex-shrink: 0;
+    }
+    .annot-stage-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #020617;
+      border-radius: 8px;
+      position: relative;
+      touch-action: none;
+    }
+    #annotCanvas {
+      max-width: 100%;
+      max-height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+      display: block;
+    }
+    .annot-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 10px;
+      flex-shrink: 0;
+    }
+    .annot-tool-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      align-items: center;
+    }
+    .annot-tool-btn {
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: bold;
+      border-radius: 6px;
+      border: 1.5px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      cursor: pointer;
+    }
+    .annot-tool-btn.active {
+      background: #facc15;
+      border-color: #facc15;
+      color: #0f172a;
+    }
+    .annot-color-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2.5px solid #475569;
+      cursor: pointer;
+      padding: 0;
+      display: inline-block;
+    }
+    .annot-color-dot.active {
+      border-color: #ffffff;
+      transform: scale(1.15);
+      box-shadow: 0 0 0 2px #facc15;
+    }
+    .annot-size-select {
+      width: auto;
+      padding: 5px 8px;
+      font-size: 13px;
+      border-radius: 6px;
+      background: #1e293b;
+      color: #fff;
+      border: 1.5px solid #475569;
+    }
+    .thumb-annot-tag {
+      position: absolute;
+      right: 6px;
+      bottom: 44px;
+      background: rgba(234, 88, 12, 0.92);
+      color: #fff;
+      font-size: 10px;
+      font-weight: bold;
+      padding: 2px 5px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
   </style>
   <script>
     (function () {
@@ -815,6 +938,7 @@
     <div class="camera-stage" id="cameraStage" title="點選對焦或切換下一張照片">
       <video id="liveVideo" autoplay playsinline muted></video>
       <img id="capturedPhoto" alt="拍攝畫面" />
+      <canvas id="previewAnnotCanvas"></canvas>
       <div class="shutter-flash-overlay" id="shutterFlash"></div>
       <div class="placeholder" id="placeholder">按下方「開啟鏡頭」在取景畫面即時查看左下角小白板，或按「照片圖庫」加入照片</div>
       <div class="focus-reticle" id="focusReticle"></div>
@@ -916,6 +1040,7 @@
         <button type="button" class="btn-save" id="btnBatchAddBoard">＋ 加入小白板（<span id="batchTargetLabel">未選取</span>）</button>
         <button type="button" class="btn-edit" id="btnBatchOverwriteBoard">覆蓋小白板</button>
         <button type="button" class="btn-danger-soft" id="btnBatchRemoveBoard">移除小白板</button>
+        <button type="button" class="btn-export" id="btnOpenAnnotFromBar">✎ 標註此張（圈框／箭頭／文字）</button>
       </div>
       <div class="gallery-grid" id="galleryGrid"></div>
     </div>
@@ -989,6 +1114,7 @@
       <div id="noBoardNotice" class="empty-edit-hint" style="display:none;margin-bottom:10px;">
         <div style="margin-bottom:8px;">此張照片目前<strong>尚未加入小白板</strong>（圖庫匯入不會自動加入小白板）。</div>
         <button type="button" class="btn-save" id="btnAddBoardToPhoto">＋ 手動加入小白板（帶入拍照欄位）</button>
+        <button type="button" class="btn-export" id="btnOpenAnnotNoBoard" style="margin-top:6px;">✎ 單獨標註此張（圓框／方框／箭頭／文字）</button>
       </div>
       <div id="editFormFields" style="display:none;">
         <div class="field"><label>工程名稱</label><input id="eProject" placeholder="輸入工程名稱" /></div>
@@ -1017,9 +1143,46 @@
           </select>
         </div>
         <div class="btn-row">
+          <button type="button" class="btn-export" id="btnOpenAnnotEdit">✎ 標註此張（圓框／方框／箭頭／文字）</button>
           <button type="button" class="btn-edit" id="btnFinishEdit">完成編輯</button>
           <button type="button" class="btn-danger-soft" id="btnRemoveBoardFromPhoto">移除此張小白板</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  
+  <div class="annot-modal" id="annotModal" aria-hidden="true">
+    <div class="annot-topbar">
+      <span id="annotTitle">單張照片標註</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="annot-tool-btn" id="btnAnnotCancel">取消</button>
+        <button type="button" class="btn-save" id="btnAnnotSave" style="padding:7px 14px;font-size:13px;">儲存標註</button>
+      </div>
+    </div>
+    <div class="annot-stage-wrap" id="annotStageWrap">
+      <canvas id="annotCanvas"></canvas>
+    </div>
+    <div class="annot-toolbar">
+      <div class="annot-tool-row">
+        <button type="button" class="annot-tool-btn active" data-tool="circle">◯ 圓框</button>
+        <button type="button" class="annot-tool-btn" data-tool="rect">▭ 方框</button>
+        <button type="button" class="annot-tool-btn" data-tool="arrow">➜ 箭頭</button>
+        <button type="button" class="annot-tool-btn" data-tool="text">T 文字</button>
+        <button type="button" class="annot-tool-btn" id="btnAnnotUndo">復原</button>
+        <button type="button" class="annot-tool-btn" id="btnAnnotClear" style="border-color:#dc2626;color:#fca5a5;">清空</button>
+      </div>
+      <div class="annot-tool-row">
+        <button type="button" class="annot-color-dot active" data-color="#ef4444" style="background:#ef4444;" title="紅色"></button>
+        <button type="button" class="annot-color-dot" data-color="#facc15" style="background:#facc15;" title="黃色"></button>
+        <button type="button" class="annot-color-dot" data-color="#22c55e" style="background:#22c55e;" title="綠色"></button>
+        <button type="button" class="annot-color-dot" data-color="#3b82f6" style="background:#3b82f6;" title="藍色"></button>
+        <button type="button" class="annot-color-dot" data-color="#ffffff" style="background:#ffffff;" title="白色"></button>
+        <select id="annotSizeSelect" class="annot-size-select" title="粗細／字體大小">
+          <option value="0.005">細</option>
+          <option value="0.008" selected>中</option>
+          <option value="0.013">粗</option>
+        </select>
       </div>
     </div>
   </div>
@@ -1089,6 +1252,34 @@
 
     const liveVideo = document.getElementById("liveVideo");
     const capturedPhoto = document.getElementById("capturedPhoto");
+    const previewAnnotCanvas = document.getElementById("previewAnnotCanvas");
+    const previewAnnotCtx = previewAnnotCanvas.getContext("2d");
+
+    function renderPreviewAnnotations(photoObj) {
+      if (!photoObj || !Array.isArray(photoObj.annotations) || photoObj.annotations.length === 0) {
+        previewAnnotCanvas.style.display = "none";
+        previewAnnotCtx.clearRect(0, 0, previewAnnotCanvas.width, previewAnnotCanvas.height);
+        return;
+      }
+
+      const draw = () => {
+        const w = capturedPhoto.naturalWidth || 1080;
+        const h = capturedPhoto.naturalHeight || 1440;
+        if (previewAnnotCanvas.width !== w || previewAnnotCanvas.height !== h) {
+          previewAnnotCanvas.width = w;
+          previewAnnotCanvas.height = h;
+        }
+        previewAnnotCtx.clearRect(0, 0, w, h);
+        drawAnnotationsOnCtx(previewAnnotCtx, photoObj.annotations, w, h);
+        previewAnnotCanvas.style.display = "block";
+      };
+
+      if (capturedPhoto.complete && capturedPhoto.naturalWidth > 0) {
+        draw();
+      } else {
+        capturedPhoto.addEventListener("load", draw, { once: true });
+      }
+    }
     const placeholder = document.getElementById("placeholder");
     const saveCanvas = document.getElementById("saveCanvas");
 
@@ -1200,6 +1391,7 @@
               timeStr: p.timeStr,
               selected: Boolean(p.selected),
               skipBoardOverlay: Boolean(p.skipBoardOverlay),
+              annotations: Array.isArray(p.annotations) ? p.annotations : [],
               board: Object.assign({}, p.board),
             });
           });
@@ -1263,6 +1455,7 @@
           timeStr: rec.timeStr || nowTimeStr(),
           selected: Boolean(rec.selected),
           skipBoardOverlay: Boolean(rec.skipBoardOverlay),
+          annotations: Array.isArray(rec.annotations) ? rec.annotations : [],
           board: Object.assign(
             {
               project: "",
@@ -2087,6 +2280,7 @@
       if (isCameraLive) {
         liveVideo.style.display = "block";
         capturedPhoto.style.display = "none";
+        previewAnnotCanvas.style.display = "none";
         placeholder.style.display = "none";
         renderBoard(getPhotoBoardDataFromPhotoInput());
         return;
@@ -2100,9 +2294,11 @@
         placeholder.style.display = "none";
         boardPreview.style.display = p.skipBoardOverlay ? "none" : "";
         renderBoard(getPhotoBoardData(p));
+        renderPreviewAnnotations(p);
       } else {
         capturedPhoto.style.display = "none";
         capturedPhoto.src = "";
+        previewAnnotCanvas.style.display = "none";
         placeholder.style.display = "flex";
         boardPreview.style.display = "";
         renderBoard(getPhotoBoardDataFromPhotoInput());
@@ -2419,6 +2615,13 @@
           card.appendChild(editTag);
         }
 
+        if (Array.isArray(p.annotations) && p.annotations.length > 0) {
+          const annotTag = document.createElement("div");
+          annotTag.className = "thumb-annot-tag";
+          annotTag.textContent = `標註 ${p.annotations.length}`;
+          card.appendChild(annotTag);
+        }
+
         const boardTag = document.createElement("div");
         boardTag.className = "thumb-board-tag " + (p.skipBoardOverlay ? "no-board" : "has-board");
         boardTag.textContent = p.skipBoardOverlay ? "無白板" : "有白板";
@@ -2582,6 +2785,10 @@
           ctx.imageSmoothingQuality = "high";
 
           ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          if (Array.isArray(photoObj.annotations) && photoObj.annotations.length > 0) {
+            drawAnnotationsOnCtx(ctx, photoObj.annotations, targetW, targetH);
+          }
 
           if (photoObj.skipBoardOverlay) {
             const rawJpegUrl = saveCanvas.toDataURL("image/jpeg", quality);
@@ -3826,6 +4033,275 @@
     updateNamingPreview();
     refreshPreviewBoard();
     restorePhotosFromIDB();
+
+  
+    // === 單張照片非破壞性標註功能 (圓框 / 方框 / 箭頭 / 文字) ===
+    const annotModal = document.getElementById("annotModal");
+    const annotTitle = document.getElementById("annotTitle");
+    const annotCanvas = document.getElementById("annotCanvas");
+    const annotCtx = annotCanvas.getContext("2d");
+    const btnAnnotCancel = document.getElementById("btnAnnotCancel");
+    const btnAnnotSave = document.getElementById("btnAnnotSave");
+    const btnAnnotUndo = document.getElementById("btnAnnotUndo");
+    const btnAnnotClear = document.getElementById("btnAnnotClear");
+    const annotSizeSelect = document.getElementById("annotSizeSelect");
+    const btnOpenAnnotFromBar = document.getElementById("btnOpenAnnotFromBar");
+    const btnOpenAnnotEdit = document.getElementById("btnOpenAnnotEdit");
+    const btnOpenAnnotNoBoard = document.getElementById("btnOpenAnnotNoBoard");
+
+    let annotPhotoId = null;
+    let annotBaseImg = null;
+    let annotDraftList = [];
+    let annotCurrentTool = "circle";
+    let annotCurrentColor = "#ef4444";
+    let annotCurrentSizeRatio = 0.008;
+    let annotIsDrawing = false;
+    let annotStartX = 0;
+    let annotStartY = 0;
+    let annotPreviewShape = null;
+
+    function drawSingleAnnotation(ctx, a, w, h) {
+      const minDim = Math.max(1, Math.min(w, h));
+      const strokeW = Math.max(2, (a.sizeRatio || 0.008) * minDim);
+      ctx.save();
+      ctx.strokeStyle = a.color || "#ef4444";
+      ctx.fillStyle = a.color || "#ef4444";
+      ctx.lineWidth = strokeW;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      if (a.type === "rect") {
+        const x1 = a.x1 * w, y1 = a.y1 * h;
+        const x2 = a.x2 * w, y2 = a.y2 * h;
+        ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+      } else if (a.type === "circle") {
+        const x1 = a.x1 * w, y1 = a.y1 * h;
+        const x2 = a.x2 * w, y2 = a.y2 * h;
+        const cx = (x1 + x2) / 2;
+        const cy = (y1 + y2) / 2;
+        const rx = Math.abs(x2 - x1) / 2;
+        const ry = Math.abs(y2 - y1) / 2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (a.type === "arrow") {
+        const x1 = a.x1 * w, y1 = a.y1 * h;
+        const x2 = a.x2 * w, y2 = a.y2 * h;
+        const headLen = Math.max(12, strokeW * 4.2);
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+      } else if (a.type === "text" && a.text) {
+        const fontSize = Math.max(14, Math.round((a.sizeRatio || 0.008) * minDim * 4.8));
+        ctx.font = `bold ${fontSize}px "Microsoft JhengHei", sans-serif`;
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+        const tx = a.x1 * w;
+        const ty = a.y1 * h;
+        // 加上描邊以確保文字在任何背景都清晰
+        ctx.lineWidth = Math.max(3, fontSize * 0.16);
+        ctx.strokeStyle = a.color === "#ffffff" ? "#0f172a" : "#ffffff";
+        ctx.strokeText(a.text, tx, ty);
+        ctx.fillStyle = a.color || "#ef4444";
+        ctx.fillText(a.text, tx, ty);
+      }
+      ctx.restore();
+    }
+
+    function drawAnnotationsOnCtx(ctx, list, w, h) {
+      if (!Array.isArray(list)) return;
+      list.forEach((a) => drawSingleAnnotation(ctx, a, w, h));
+    }
+
+    function renderAnnotCanvas() {
+      if (!annotBaseImg) return;
+      const w = annotCanvas.width;
+      const h = annotCanvas.height;
+      annotCtx.clearRect(0, 0, w, h);
+      annotCtx.drawImage(annotBaseImg, 0, 0, w, h);
+      drawAnnotationsOnCtx(annotCtx, annotDraftList, w, h);
+      if (annotPreviewShape) {
+        drawSingleAnnotation(annotCtx, annotPreviewShape, w, h);
+      }
+    }
+
+    function openAnnotModalForActivePhoto() {
+      const targetInfo = getBoardActionTargets();
+      const targetId = editingId || previewId || (targetInfo.list[0] ? targetInfo.list[0].id : null);
+      if (!targetId) {
+        camStatus.textContent = "請先點選要標註的照片（出現「編輯中」）。";
+        return;
+      }
+      const idx = photos.findIndex((p) => p.id === targetId);
+      if (idx === -1) return;
+      const item = photos[idx];
+
+      annotPhotoId = item.id;
+      annotDraftList = Array.isArray(item.annotations)
+        ? item.annotations.map((x) => Object.assign({}, x))
+        : [];
+      annotPreviewShape = null;
+      annotTitle.textContent = `標註第 #${idx + 1} 張照片（不覆蓋原圖）`;
+
+      const img = new Image();
+      img.onload = () => {
+        annotBaseImg = img;
+        const maxSide = 1400;
+        let cw = img.naturalWidth || 1080;
+        let ch = img.naturalHeight || 1440;
+        if (Math.max(cw, ch) > maxSide) {
+          const r = maxSide / Math.max(cw, ch);
+          cw = Math.round(cw * r);
+          ch = Math.round(ch * r);
+        }
+        annotCanvas.width = cw;
+        annotCanvas.height = ch;
+        annotModal.classList.add("open");
+        annotModal.setAttribute("aria-hidden", "false");
+        renderAnnotCanvas();
+      };
+      img.src = item.src;
+    }
+
+    function closeAnnotModal() {
+      annotModal.classList.remove("open");
+      annotModal.setAttribute("aria-hidden", "true");
+      annotPhotoId = null;
+      annotBaseImg = null;
+      annotPreviewShape = null;
+      annotIsDrawing = false;
+    }
+
+    function getCanvasNormCoords(ev) {
+      const rect = annotCanvas.getBoundingClientRect();
+      const x = (ev.clientX - rect.left) / Math.max(1, rect.width);
+      const y = (ev.clientY - rect.top) / Math.max(1, rect.height);
+      return {
+        x: Math.max(0, Math.min(1, x)),
+        y: Math.max(0, Math.min(1, y)),
+      };
+    }
+
+    annotCanvas.addEventListener("pointerdown", (ev) => {
+      if (!annotBaseImg) return;
+      ev.preventDefault();
+      const pt = getCanvasNormCoords(ev);
+
+      if (annotCurrentTool === "text") {
+        const txt = window.prompt("請輸入要標註的文字：", "");
+        if (txt && txt.trim()) {
+          annotDraftList.push({
+            type: "text",
+            x1: pt.x,
+            y1: pt.y,
+            text: txt.trim(),
+            color: annotCurrentColor,
+            sizeRatio: annotCurrentSizeRatio,
+          });
+          renderAnnotCanvas();
+        }
+        return;
+      }
+
+      annotIsDrawing = true;
+      annotStartX = pt.x;
+      annotStartY = pt.y;
+      annotPreviewShape = {
+        type: annotCurrentTool,
+        x1: pt.x,
+        y1: pt.y,
+        x2: pt.x,
+        y2: pt.y,
+        color: annotCurrentColor,
+        sizeRatio: annotCurrentSizeRatio,
+      };
+      try { annotCanvas.setPointerCapture(ev.pointerId); } catch (_) {}
+    });
+
+    annotCanvas.addEventListener("pointermove", (ev) => {
+      if (!annotIsDrawing || !annotPreviewShape) return;
+      ev.preventDefault();
+      const pt = getCanvasNormCoords(ev);
+      annotPreviewShape.x2 = pt.x;
+      annotPreviewShape.y2 = pt.y;
+      renderAnnotCanvas();
+    });
+
+    function finishAnnotStroke(ev) {
+      if (!annotIsDrawing || !annotPreviewShape) return;
+      annotIsDrawing = false;
+      const dx = Math.abs(annotPreviewShape.x2 - annotPreviewShape.x1);
+      const dy = Math.abs(annotPreviewShape.y2 - annotPreviewShape.y1);
+      if (dx > 0.008 || dy > 0.008) {
+        annotDraftList.push(annotPreviewShape);
+      }
+      annotPreviewShape = null;
+      renderAnnotCanvas();
+      try { annotCanvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+    }
+
+    annotCanvas.addEventListener("pointerup", finishAnnotStroke);
+    annotCanvas.addEventListener("pointercancel", finishAnnotStroke);
+
+    document.querySelectorAll(".annot-tool-btn[data-tool]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".annot-tool-btn[data-tool]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        annotCurrentTool = btn.dataset.tool;
+      });
+    });
+
+    document.querySelectorAll(".annot-color-dot[data-color]").forEach((dot) => {
+      dot.addEventListener("click", () => {
+        document.querySelectorAll(".annot-color-dot[data-color]").forEach((d) => d.classList.remove("active"));
+        dot.classList.add("active");
+        annotCurrentColor = dot.dataset.color;
+      });
+    });
+
+    annotSizeSelect.addEventListener("change", () => {
+      annotCurrentSizeRatio = parseFloat(annotSizeSelect.value) || 0.008;
+    });
+
+    btnAnnotUndo.addEventListener("click", () => {
+      annotDraftList.pop();
+      renderAnnotCanvas();
+    });
+
+    btnAnnotClear.addEventListener("click", () => {
+      annotDraftList = [];
+      renderAnnotCanvas();
+    });
+
+    btnAnnotCancel.addEventListener("click", closeAnnotModal);
+
+    btnAnnotSave.addEventListener("click", () => {
+      if (!annotPhotoId) return;
+      const idx = photos.findIndex((p) => p.id === annotPhotoId);
+      if (idx === -1) return;
+      photos[idx].annotations = annotDraftList.map((x) => Object.assign({}, x));
+      previewId = photos[idx].id;
+      editingId = photos[idx].id;
+      closeAnnotModal();
+      refreshPreviewBoard();
+      renderGallery();
+      schedulePersistPhotosToIDB(true);
+      camStatus.textContent = photos[idx].annotations.length > 0
+        ? `已儲存第 #${idx + 1} 張照片標註（共 ${photos[idx].annotations.length} 筆，存檔與匯出報表時自動合成）。`
+        : `已清除第 #${idx + 1} 張照片標註。`;
+    });
+
+    if (btnOpenAnnotFromBar) btnOpenAnnotFromBar.addEventListener("click", openAnnotModalForActivePhoto);
+    if (btnOpenAnnotEdit) btnOpenAnnotEdit.addEventListener("click", openAnnotModalForActivePhoto);
+    if (btnOpenAnnotNoBoard) btnOpenAnnotNoBoard.addEventListener("click", openAnnotModalForActivePhoto);
 
   </script>
 </body>
