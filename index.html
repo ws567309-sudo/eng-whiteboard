@@ -1165,6 +1165,7 @@
     </div>
     <div class="annot-toolbar">
       <div class="annot-tool-row">
+        <button type="button" class="annot-tool-btn" data-tool="move">✥ 移動</button>
         <button type="button" class="annot-tool-btn active" data-tool="circle">◯ 圓框</button>
         <button type="button" class="annot-tool-btn" data-tool="rect">▭ 方框</button>
         <button type="button" class="annot-tool-btn" data-tool="arrow">➜ 箭頭</button>
@@ -1408,8 +1409,12 @@
         });
         db.close();
         setCacheBadgeText(`已本機暫存 ${photos.length} 張（重開可恢復）`, false);
-      } catch (_) {
-        setCacheBadgeText("本機暫存受限（請及早存檔）", true);
+      } catch (err) {
+        const isQuota = err && (err.name === "QuotaExceededError" || /quota/i.test(String(err.message)));
+        setCacheBadgeText(
+          isQuota ? "本機暫存空間已滿（請先存檔並清空）" : "本機暫存受限（請及早存檔）",
+          true
+        );
       }
     }
 
@@ -1424,7 +1429,7 @@
         idbSyncTimer = setTimeout(() => {
           idbSyncTimer = null;
           persistPhotosNowToIDB();
-        }, 250);
+        }, 600);
       }
     }
 
@@ -2411,18 +2416,7 @@
       const rawDataUrl = saveCanvas.toDataURL("image/jpeg", 0.98);
       const dataUrl = injectExifIntoJpegDataUrl(rawDataUrl, exifApp1);
 
-      const snapshotBoard = {
-        project: "",
-        builder: "",
-        contractor: "",
-        item: "",
-        location: "",
-        inspector: "",
-        witness: "",
-        status: "施工前",
-        statusOther: "",
-        bgMode: "semi",
-      };
+      const snapshotBoard = buildBoardSnapshotFromPhotoInput();
 
       const newId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       photos.push({
@@ -2431,6 +2425,8 @@
         exifApp1,
         timeStr: stamp,
         selected: false,
+        skipBoardOverlay: false,
+        annotations: [],
         board: Object.assign({}, snapshotBoard),
       });
 
@@ -2531,6 +2527,16 @@
 
       if (previewId === item.id && !isCameraLive) {
         renderBoard(getPhotoBoardData(item));
+      }
+      const idx = photos.findIndex((p) => p.id === item.id);
+      const cards = galleryGrid.querySelectorAll(".thumb-card");
+      if (idx !== -1 && cards[idx]) {
+        const timeLabel = cards[idx].querySelector(".thumb-time");
+        if (timeLabel) {
+          timeLabel.textContent = item.skipBoardOverlay
+            ? `#${idx + 1} 未加小白板`
+            : `#${idx + 1} ${getResolvedStatusText(item.board.status, item.board.statusOther)}`;
+        }
       }
       schedulePersistPhotosToIDB(false);
     }
@@ -2653,60 +2659,58 @@
       refreshEditTabState();
     }
 
-    function handleGalleryFiles(fileList) {
+    async function handleGalleryFiles(fileList) {
       const files = Array.from(fileList || []).filter((f) => f.type && f.type.startsWith("image/"));
       if (files.length === 0) return;
 
       stopLiveCamera(false);
-
-      const snapshotBoard = {
-        project: pEls.project.value,
-        builder: pEls.builder.value,
-        contractor: pEls.contractor.value,
-        item: pEls.item.value,
-        location: pEls.location.value,
-        inspector: pEls.inspector.value,
-        witness: pEls.witness.value,
-        status: pEls.status.value,
-        statusOther: pEls.statusOther.value,
-        bgMode: pEls.bgMode.value,
-      };
-
+      const snapshotBoard = buildBoardSnapshotFromPhotoInput();
       const stamp = nowTimeStr();
       pEls.time.value = stamp;
-      let loadedCount = 0;
 
-      files.forEach((file, i) => {
-        const bufReader = new FileReader();
-        bufReader.onload = (bufEv) => {
-          const rawExif = extractRawExifApp1FromBuffer(bufEv.target.result);
+      camStatus.textContent = `正在讀取 ${files.length} 張照片，請稍候...`;
+
+      const readFileAsItem = (file, i) => new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const arrayBuffer = ev.target.result;
+          const rawExif = extractRawExifApp1FromBuffer(arrayBuffer);
+          const blob = new Blob([arrayBuffer], { type: file.type || "image/jpeg" });
           const dataReader = new FileReader();
-          dataReader.onload = (ev) => {
-            const id = `${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`;
-            photos.push({
-              id,
-              src: ev.target.result,
+          dataReader.onload = (dataEv) => {
+            resolve({
+              id: `${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`,
+              src: dataEv.target.result,
               exifApp1: rawExif,
               timeStr: stamp,
               selected: false,
               skipBoardOverlay: true,
+              annotations: [],
               board: Object.assign({}, snapshotBoard),
             });
-            loadedCount++;
-            if (loadedCount === files.length) {
-              previewId = photos[photos.length - 1].id;
-              editingId = null;
-              switchTab("photoTab");
-              refreshPreviewBoard();
-              renderGallery();
-              schedulePersistPhotosToIDB(true);
-              camStatus.textContent = `已從圖庫加入 ${files.length} 張照片（共 ${photos.length} 張，已本機暫存）。點縮圖可個別編輯。`;
-            }
           };
-          dataReader.readAsDataURL(file);
+          dataReader.onerror = () => resolve(null);
+          dataReader.readAsDataURL(blob);
         };
-        bufReader.readAsArrayBuffer(file);
+        reader.onerror = () => resolve(null);
+        reader.readAsArrayBuffer(file);
       });
+
+      const results = await Promise.all(files.map((f, i) => readFileAsItem(f, i)));
+      const validItems = results.filter(Boolean);
+      if (validItems.length === 0) {
+        camStatus.textContent = "讀取照片失敗，請重新選取。";
+        return;
+      }
+
+      photos.push(...validItems);
+      previewId = photos[photos.length - 1].id;
+      editingId = null;
+      switchTab("photoTab");
+      refreshPreviewBoard();
+      renderGallery();
+      schedulePersistPhotosToIDB(true);
+      camStatus.textContent = `已從圖庫加入 ${validItems.length} 張照片（共 ${photos.length} 張，已本機暫存）。點縮圖可個別編輯。`;
     }
 
     function dataUrlToFile(dataUrl, filename) {
@@ -2767,6 +2771,7 @@
       return new Promise((resolve) => {
         const img = new Image();
         img.onload = () => {
+          const workCanvas = document.createElement("canvas");
           const origW = img.naturalWidth || 1080;
           const origH = img.naturalHeight || 1440;
           let targetW = origW;
@@ -2778,9 +2783,9 @@
             targetH = Math.round(origH * ratio);
           }
 
-          saveCanvas.width = targetW;
-          saveCanvas.height = targetH;
-          const ctx = saveCanvas.getContext("2d");
+          workCanvas.width = targetW;
+          workCanvas.height = targetH;
+          const ctx = workCanvas.getContext("2d");
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = "high";
 
@@ -2791,7 +2796,7 @@
           }
 
           if (photoObj.skipBoardOverlay) {
-            const rawJpegUrl = saveCanvas.toDataURL("image/jpeg", quality);
+            const rawJpegUrl = workCanvas.toDataURL("image/jpeg", quality);
             const exifApp1 = photoObj.exifApp1 || extractRawExifApp1FromDataUrl(photoObj.src);
             resolve(injectExifIntoJpegDataUrl(rawJpegUrl, exifApp1));
             return;
@@ -2946,7 +2951,7 @@
           ctx.lineWidth = borderOuter;
           ctx.strokeRect(bx, by, boardW, boardH);
 
-          const rawJpegUrl = saveCanvas.toDataURL("image/jpeg", quality);
+          const rawJpegUrl = workCanvas.toDataURL("image/jpeg", quality);
           const exifApp1 = photoObj.exifApp1 || extractRawExifApp1FromDataUrl(photoObj.src);
           const finalJpegUrl = injectExifIntoJpegDataUrl(rawJpegUrl, exifApp1);
           resolve(finalJpegUrl);
@@ -3255,8 +3260,10 @@
         const reportUrl = URL.createObjectURL(reportBlob);
         const win = window.open(reportUrl, "_blank");
         if (!win) {
+          const rawProjectTitle = String(targets[0].board.project || "").trim() || "工程查驗照片表";
+          const safeFileTitle = sanitizeFileSegment(rawProjectTitle, 24) || "工程查驗照片表";
           const { dateTimePart } = parseCompactDateAndTime(nowTimeStr());
-          triggerBlobDownload(reportBlob, `${projectTitle}_查驗照片表_每頁6張_${dateTimePart}.html`);
+          triggerBlobDownload(reportBlob, `${safeFileTitle}_查驗照片表_每頁6張_${dateTimePart}.html`);
           camStatus.textContent = "已下載 A4 查驗照片表檔案（每頁 6 張，含留白備註欄），開啟即可列印或另存 PDF。";
         } else {
           camStatus.textContent = `已開啟 A4 工程查驗照片表（每頁 6 張，共 ${totalPages} 頁），點「備註：」可直接打字或列印手寫。`;
@@ -4059,6 +4066,10 @@
     let annotStartX = 0;
     let annotStartY = 0;
     let annotPreviewShape = null;
+    let annotSelectedIndex = -1;
+    let annotIsDragging = false;
+    let annotDragStartPt = null;
+    let annotDragOrigin = null;
 
     function drawSingleAnnotation(ctx, a, w, h) {
       const minDim = Math.max(1, Math.min(w, h));
@@ -4131,6 +4142,89 @@
       if (annotPreviewShape) {
         drawSingleAnnotation(annotCtx, annotPreviewShape, w, h);
       }
+      if (annotSelectedIndex >= 0 && annotSelectedIndex < annotDraftList.length) {
+        const bbox = getAnnotationBBox(annotCtx, annotDraftList[annotSelectedIndex], w, h);
+        if (bbox) {
+          annotCtx.save();
+          annotCtx.strokeStyle = "#facc15";
+          annotCtx.lineWidth = Math.max(2, Math.min(w, h) * 0.004);
+          annotCtx.setLineDash([Math.max(6, Math.min(w, h) * 0.012), Math.max(4, Math.min(w, h) * 0.008)]);
+          const pad = Math.max(8, Math.min(w, h) * 0.015);
+          annotCtx.strokeRect(bbox.x1 - pad, bbox.y1 - pad, (bbox.x2 - bbox.x1) + pad * 2, (bbox.y2 - bbox.y1) + pad * 2);
+          annotCtx.restore();
+        }
+      }
+    }
+
+    function getAnnotationBBox(ctx, a, w, h) {
+      if (!a) return null;
+      if (a.type === "rect" || a.type === "circle" || a.type === "arrow") {
+        const x1 = a.x1 * w, y1 = a.y1 * h;
+        const x2 = a.x2 * w, y2 = a.y2 * h;
+        return {
+          x1: Math.min(x1, x2),
+          y1: Math.min(y1, y2),
+          x2: Math.max(x1, x2),
+          y2: Math.max(y1, y2),
+        };
+      }
+      if (a.type === "text" && a.text) {
+        const minDim = Math.max(1, Math.min(w, h));
+        const fontSize = Math.max(14, Math.round((a.sizeRatio || 0.008) * minDim * 4.8));
+        ctx.save();
+        ctx.font = `bold ${fontSize}px "Microsoft JhengHei", sans-serif`;
+        const tw = ctx.measureText(a.text).width;
+        ctx.restore();
+        const tx = a.x1 * w;
+        const ty = a.y1 * h;
+        return {
+          x1: tx,
+          y1: ty - fontSize * 0.6,
+          x2: tx + tw,
+          y2: ty + fontSize * 0.6,
+        };
+      }
+      return null;
+    }
+
+    function distPointToSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function hitTestAnnotation(normX, normY) {
+      const w = annotCanvas.width || 1;
+      const h = annotCanvas.height || 1;
+      const px = normX * w;
+      const py = normY * h;
+      const tol = Math.max(18, Math.min(w, h) * 0.032);
+
+      for (let i = annotDraftList.length - 1; i >= 0; i--) {
+        const a = annotDraftList[i];
+        if (a.type === "text" && a.text) {
+          const bbox = getAnnotationBBox(annotCtx, a, w, h);
+          if (bbox && px >= bbox.x1 - tol && px <= bbox.x2 + tol && py >= bbox.y1 - tol && py <= bbox.y2 + tol) {
+            return i;
+          }
+        } else if (a.type === "arrow") {
+          const d = distPointToSegment(px, py, a.x1 * w, a.y1 * h, a.x2 * w, a.y2 * h);
+          if (d <= tol) return i;
+        } else if (a.type === "rect" || a.type === "circle") {
+          const bbox = getAnnotationBBox(annotCtx, a, w, h);
+          if (bbox) {
+            const onEdge =
+              px >= bbox.x1 - tol && px <= bbox.x2 + tol &&
+              py >= bbox.y1 - tol && py <= bbox.y2 + tol;
+            if (onEdge) return i;
+          }
+        }
+      }
+      return -1;
     }
 
     function openAnnotModalForActivePhoto() {
@@ -4149,6 +4243,8 @@
         ? item.annotations.map((x) => Object.assign({}, x))
         : [];
       annotPreviewShape = null;
+      annotSelectedIndex = -1;
+      annotIsDragging = false;
       annotTitle.textContent = `標註第 #${idx + 1} 張照片（不覆蓋原圖）`;
 
       const img = new Image();
@@ -4178,6 +4274,8 @@
       annotBaseImg = null;
       annotPreviewShape = null;
       annotIsDrawing = false;
+      annotIsDragging = false;
+      annotSelectedIndex = -1;
     }
 
     function getCanvasNormCoords(ev) {
@@ -4195,6 +4293,20 @@
       ev.preventDefault();
       const pt = getCanvasNormCoords(ev);
 
+      if (annotCurrentTool === "move") {
+        const hitIdx = hitTestAnnotation(pt.x, pt.y);
+        annotSelectedIndex = hitIdx;
+        if (hitIdx !== -1) {
+          syncAnnotControlsToSelected();
+          annotIsDragging = true;
+          annotDragStartPt = pt;
+          annotDragOrigin = Object.assign({}, annotDraftList[hitIdx]);
+          try { annotCanvas.setPointerCapture(ev.pointerId); } catch (_) {}
+        }
+        renderAnnotCanvas();
+        return;
+      }
+
       if (annotCurrentTool === "text") {
         const txt = window.prompt("請輸入要標註的文字：", "");
         if (txt && txt.trim()) {
@@ -4206,11 +4318,13 @@
             color: annotCurrentColor,
             sizeRatio: annotCurrentSizeRatio,
           });
+          annotSelectedIndex = annotDraftList.length - 1;
           renderAnnotCanvas();
         }
         return;
       }
 
+      annotSelectedIndex = -1;
       annotIsDrawing = true;
       annotStartX = pt.x;
       annotStartY = pt.y;
@@ -4227,21 +4341,47 @@
     });
 
     annotCanvas.addEventListener("pointermove", (ev) => {
+      const pt = getCanvasNormCoords(ev);
+      if (annotIsDragging && annotSelectedIndex >= 0 && annotDragStartPt && annotDragOrigin) {
+        ev.preventDefault();
+        const dx = pt.x - annotDragStartPt.x;
+        const dy = pt.y - annotDragStartPt.y;
+        const target = annotDraftList[annotSelectedIndex];
+        target.x1 = Math.max(0, Math.min(1, annotDragOrigin.x1 + dx));
+        target.y1 = Math.max(0, Math.min(1, annotDragOrigin.y1 + dy));
+        if (typeof annotDragOrigin.x2 === "number") {
+          target.x2 = Math.max(0, Math.min(1, annotDragOrigin.x2 + dx));
+        }
+        if (typeof annotDragOrigin.y2 === "number") {
+          target.y2 = Math.max(0, Math.min(1, annotDragOrigin.y2 + dy));
+        }
+        renderAnnotCanvas();
+        return;
+      }
+
       if (!annotIsDrawing || !annotPreviewShape) return;
       ev.preventDefault();
-      const pt = getCanvasNormCoords(ev);
       annotPreviewShape.x2 = pt.x;
       annotPreviewShape.y2 = pt.y;
       renderAnnotCanvas();
     });
 
     function finishAnnotStroke(ev) {
+      if (annotIsDragging) {
+        annotIsDragging = false;
+        annotDragStartPt = null;
+        annotDragOrigin = null;
+        renderAnnotCanvas();
+        try { annotCanvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+        return;
+      }
       if (!annotIsDrawing || !annotPreviewShape) return;
       annotIsDrawing = false;
       const dx = Math.abs(annotPreviewShape.x2 - annotPreviewShape.x1);
       const dy = Math.abs(annotPreviewShape.y2 - annotPreviewShape.y1);
       if (dx > 0.008 || dy > 0.008) {
         annotDraftList.push(annotPreviewShape);
+        annotSelectedIndex = annotDraftList.length - 1;
       }
       annotPreviewShape = null;
       renderAnnotCanvas();
@@ -4259,25 +4399,54 @@
       });
     });
 
+    function syncAnnotControlsToSelected() {
+      if (annotSelectedIndex < 0 || annotSelectedIndex >= annotDraftList.length) return;
+      const sel = annotDraftList[annotSelectedIndex];
+      if (!sel) return;
+      if (sel.color) {
+        annotCurrentColor = sel.color;
+        document.querySelectorAll(".annot-color-dot[data-color]").forEach((d) => {
+          d.classList.toggle("active", d.dataset.color.toLowerCase() === sel.color.toLowerCase());
+        });
+      }
+      if (typeof sel.sizeRatio === "number") {
+        annotCurrentSizeRatio = sel.sizeRatio;
+        const matchedOpt = Array.from(annotSizeSelect.options).find(
+          (o) => Math.abs(parseFloat(o.value) - sel.sizeRatio) < 0.001
+        );
+        if (matchedOpt) annotSizeSelect.value = matchedOpt.value;
+      }
+    }
+
     document.querySelectorAll(".annot-color-dot[data-color]").forEach((dot) => {
       dot.addEventListener("click", () => {
         document.querySelectorAll(".annot-color-dot[data-color]").forEach((d) => d.classList.remove("active"));
         dot.classList.add("active");
         annotCurrentColor = dot.dataset.color;
+        if (annotSelectedIndex >= 0 && annotSelectedIndex < annotDraftList.length) {
+          annotDraftList[annotSelectedIndex].color = annotCurrentColor;
+          renderAnnotCanvas();
+        }
       });
     });
 
     annotSizeSelect.addEventListener("change", () => {
       annotCurrentSizeRatio = parseFloat(annotSizeSelect.value) || 0.008;
+      if (annotSelectedIndex >= 0 && annotSelectedIndex < annotDraftList.length) {
+        annotDraftList[annotSelectedIndex].sizeRatio = annotCurrentSizeRatio;
+        renderAnnotCanvas();
+      }
     });
 
     btnAnnotUndo.addEventListener("click", () => {
       annotDraftList.pop();
+      if (annotSelectedIndex >= annotDraftList.length) annotSelectedIndex = -1;
       renderAnnotCanvas();
     });
 
     btnAnnotClear.addEventListener("click", () => {
       annotDraftList = [];
+      annotSelectedIndex = -1;
       renderAnnotCanvas();
     });
 
