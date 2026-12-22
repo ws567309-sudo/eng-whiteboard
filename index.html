@@ -198,7 +198,8 @@
 
     .camera-stage.fullscreen-mode ~ .zoom-bar.active {
       position: fixed;
-      top: 52px;
+      top: auto;
+      bottom: 88px;
       left: 50%;
       transform: translateX(-50%);
       width: min(92vw, 420px);
@@ -2055,6 +2056,8 @@
       cameraStage.classList.add("fullscreen-mode");
       syncFullscreenButtonLabel();
       requestAnimationFrame(updateBoardPreviewPosition);
+      setTimeout(updateBoardPreviewPosition, 120);
+      setTimeout(updateBoardPreviewPosition, 350);
       try {
         const req = cameraStage.requestFullscreen || cameraStage.webkitRequestFullscreen;
         if (req && !(document.fullscreenElement || document.webkitFullscreenElement)) {
@@ -2069,6 +2072,8 @@
       cameraStage.classList.remove("fullscreen-mode");
       syncFullscreenButtonLabel();
       requestAnimationFrame(updateBoardPreviewPosition);
+      setTimeout(updateBoardPreviewPosition, 120);
+      setTimeout(updateBoardPreviewPosition, 350);
       try {
         const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
         if (exitFn && (document.fullscreenElement || document.webkitFullscreenElement)) {
@@ -2323,14 +2328,24 @@
       }
 
       const pad = 10;
-      boardBl.style.left = `${Math.round(offsetX + pad)}px`;
-      boardBl.style.bottom = `${Math.round(offsetY + pad)}px`;
+      boardBl.style.setProperty("left", `${Math.round(offsetX + pad)}px`, "important");
+      boardBl.style.setProperty("bottom", `${Math.round(offsetY + pad)}px`, "important");
     }
 
-    liveVideo.addEventListener("loadedmetadata", updateBoardPreviewPosition);
+    liveVideo.addEventListener("loadedmetadata", () => {
+      updateBoardPreviewPosition();
+      setTimeout(updateBoardPreviewPosition, 120);
+      setTimeout(updateBoardPreviewPosition, 350);
+    });
+    liveVideo.addEventListener("loadeddata", updateBoardPreviewPosition);
+    liveVideo.addEventListener("playing", updateBoardPreviewPosition);
     liveVideo.addEventListener("resize", updateBoardPreviewPosition);
     capturedPhoto.addEventListener("load", updateBoardPreviewPosition);
     window.addEventListener("resize", updateBoardPreviewPosition);
+    window.addEventListener("orientationchange", () => {
+      setTimeout(updateBoardPreviewPosition, 150);
+      setTimeout(updateBoardPreviewPosition, 400);
+    });
 
     function refreshPreviewBoard() {
       if (isCameraLive) {
@@ -4019,6 +4034,8 @@
       }
       syncFullscreenButtonLabel();
       requestAnimationFrame(updateBoardPreviewPosition);
+      setTimeout(updateBoardPreviewPosition, 120);
+      setTimeout(updateBoardPreviewPosition, 350);
     });
 
     galleryInput.addEventListener("change", (ev) => {
