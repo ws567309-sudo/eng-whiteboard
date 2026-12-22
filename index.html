@@ -2054,6 +2054,7 @@
       isFullscreenPhoto = true;
       cameraStage.classList.add("fullscreen-mode");
       syncFullscreenButtonLabel();
+      requestAnimationFrame(updateBoardPreviewPosition);
       try {
         const req = cameraStage.requestFullscreen || cameraStage.webkitRequestFullscreen;
         if (req && !(document.fullscreenElement || document.webkitFullscreenElement)) {
@@ -2067,6 +2068,7 @@
       isFullscreenPhoto = false;
       cameraStage.classList.remove("fullscreen-mode");
       syncFullscreenButtonLabel();
+      requestAnimationFrame(updateBoardPreviewPosition);
       try {
         const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
         if (exitFn && (document.fullscreenElement || document.webkitFullscreenElement)) {
@@ -2288,14 +2290,23 @@
 
     function updateBoardPreviewPosition() {
       if (!boardBl) return;
-      if (isCameraLive || capturedPhoto.style.display === "none" || !capturedPhoto.naturalWidth || !capturedPhoto.naturalHeight) {
+      let natW = 0;
+      let natH = 0;
+      if (isCameraLive) {
+        natW = liveVideo.videoWidth || 0;
+        natH = liveVideo.videoHeight || 0;
+      } else if (capturedPhoto.style.display !== "none") {
+        natW = capturedPhoto.naturalWidth || 0;
+        natH = capturedPhoto.naturalHeight || 0;
+      }
+      if (!natW || !natH) {
         boardBl.style.left = "";
         boardBl.style.bottom = "";
         return;
       }
       const stageRect = cameraStage.getBoundingClientRect();
       if (!stageRect.width || !stageRect.height) return;
-      const natRatio = capturedPhoto.naturalWidth / capturedPhoto.naturalHeight;
+      const natRatio = natW / natH;
       const boxRatio = stageRect.width / stageRect.height;
 
       let drawW = stageRect.width;
@@ -2316,6 +2327,8 @@
       boardBl.style.bottom = `${Math.round(offsetY + pad)}px`;
     }
 
+    liveVideo.addEventListener("loadedmetadata", updateBoardPreviewPosition);
+    liveVideo.addEventListener("resize", updateBoardPreviewPosition);
     capturedPhoto.addEventListener("load", updateBoardPreviewPosition);
     window.addEventListener("resize", updateBoardPreviewPosition);
 
@@ -4005,6 +4018,7 @@
         cameraStage.classList.remove("fullscreen-mode");
       }
       syncFullscreenButtonLabel();
+      requestAnimationFrame(updateBoardPreviewPosition);
     });
 
     galleryInput.addEventListener("change", (ev) => {
