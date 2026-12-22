@@ -1172,6 +1172,7 @@
         <button type="button" class="annot-tool-btn" data-tool="arrow">➜ 箭頭</button>
         <button type="button" class="annot-tool-btn" data-tool="text">T 文字</button>
         <button type="button" class="annot-tool-btn" id="btnAnnotUndo">復原</button>
+        <button type="button" class="annot-tool-btn" id="btnAnnotDeleteSelected" style="border-color:#f97316;color:#fdba74;display:none;">刪除選取</button>
         <button type="button" class="annot-tool-btn" id="btnAnnotClear" style="border-color:#dc2626;color:#fca5a5;">清空</button>
       </div>
       <div class="annot-tool-row">
@@ -2282,6 +2283,41 @@
       boardPreview.classList.toggle("solid-bg", data.bgMode === "solid");
     }
 
+    const boardBl = document.querySelector(".board-bl");
+
+    function updateBoardPreviewPosition() {
+      if (!boardBl) return;
+      if (isCameraLive || capturedPhoto.style.display === "none" || !capturedPhoto.naturalWidth || !capturedPhoto.naturalHeight) {
+        boardBl.style.left = "";
+        boardBl.style.bottom = "";
+        return;
+      }
+      const stageRect = cameraStage.getBoundingClientRect();
+      if (!stageRect.width || !stageRect.height) return;
+      const natRatio = capturedPhoto.naturalWidth / capturedPhoto.naturalHeight;
+      const boxRatio = stageRect.width / stageRect.height;
+
+      let drawW = stageRect.width;
+      let drawH = stageRect.height;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      if (natRatio > boxRatio) {
+        drawH = stageRect.width / natRatio;
+        offsetY = (stageRect.height - drawH) / 2;
+      } else {
+        drawW = stageRect.height * natRatio;
+        offsetX = (stageRect.width - drawW) / 2;
+      }
+
+      const pad = 10;
+      boardBl.style.left = `${Math.round(offsetX + pad)}px`;
+      boardBl.style.bottom = `${Math.round(offsetY + pad)}px`;
+    }
+
+    capturedPhoto.addEventListener("load", updateBoardPreviewPosition);
+    window.addEventListener("resize", updateBoardPreviewPosition);
+
     function refreshPreviewBoard() {
       if (isCameraLive) {
         liveVideo.style.display = "block";
@@ -2289,6 +2325,7 @@
         previewAnnotCanvas.style.display = "none";
         placeholder.style.display = "none";
         renderBoard(getPhotoBoardDataFromPhotoInput());
+        updateBoardPreviewPosition();
         return;
       }
 
@@ -2301,6 +2338,7 @@
         boardPreview.style.display = p.skipBoardOverlay ? "none" : "";
         renderBoard(getPhotoBoardData(p));
         renderPreviewAnnotations(p);
+        updateBoardPreviewPosition();
       } else {
         capturedPhoto.style.display = "none";
         capturedPhoto.src = "";
@@ -2308,6 +2346,7 @@
         placeholder.style.display = "flex";
         boardPreview.style.display = "";
         renderBoard(getPhotoBoardDataFromPhotoInput());
+        updateBoardPreviewPosition();
       }
     }
 
@@ -4051,6 +4090,7 @@
     const btnAnnotCancel = document.getElementById("btnAnnotCancel");
     const btnAnnotSave = document.getElementById("btnAnnotSave");
     const btnAnnotUndo = document.getElementById("btnAnnotUndo");
+    const btnAnnotDeleteSelected = document.getElementById("btnAnnotDeleteSelected");
     const btnAnnotClear = document.getElementById("btnAnnotClear");
     const annotSizeSelect = document.getElementById("annotSizeSelect");
     const btnOpenAnnotFromBar = document.getElementById("btnOpenAnnotFromBar");
@@ -4154,6 +4194,10 @@
           annotCtx.strokeRect(bbox.x1 - pad, bbox.y1 - pad, (bbox.x2 - bbox.x1) + pad * 2, (bbox.y2 - bbox.y1) + pad * 2);
           annotCtx.restore();
         }
+      }
+      if (btnAnnotDeleteSelected) {
+        btnAnnotDeleteSelected.style.display =
+          (annotSelectedIndex >= 0 && annotSelectedIndex < annotDraftList.length) ? "" : "none";
       }
     }
 
@@ -4444,6 +4488,16 @@
       if (annotSelectedIndex >= annotDraftList.length) annotSelectedIndex = -1;
       renderAnnotCanvas();
     });
+
+    if (btnAnnotDeleteSelected) {
+      btnAnnotDeleteSelected.addEventListener("click", () => {
+        if (annotSelectedIndex >= 0 && annotSelectedIndex < annotDraftList.length) {
+          annotDraftList.splice(annotSelectedIndex, 1);
+          annotSelectedIndex = -1;
+          renderAnnotCanvas();
+        }
+      });
+    }
 
     btnAnnotClear.addEventListener("click", () => {
       annotDraftList = [];
